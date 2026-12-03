@@ -164,6 +164,8 @@ const server=http.createServer((req,res)=>{
     await Promise.all([list.waitForURL(/id=blueprint-communication$/),list.locator('#completion a').tap()]);
     await list.waitForSelector('[data-step-nav="3"]');
     assert.equal(await list.locator('[data-step-nav]').count(),4);
+    assert.match(await list.locator('#lesson-graph').innerText(),/Cast To BP_Door/);
+    await list.locator('[data-step-nav="1"]').tap();
     assert.match(await list.locator('#lesson-graph').innerText(),/Interact \(Message\)/);
     await list.locator('[data-step-nav="3"]').tap();
     await list.locator('#lesson-quiz [data-answer="1"]').tap();
@@ -175,6 +177,7 @@ const server=http.createServer((req,res)=>{
   await page.setViewportSize({width:390,height:844});
   const expanded = [
    ['first-blueprint',4],['character-move',4],['camera-follow',4],['character-jump',4],['character-sprint',5],
+   ['health-variables',4],['door-interaction',5],['health-ui',4],['blueprint-communication',4],['season-challenge-ui',8],
   ];
   for (const [id, count] of expanded) {
    await page.goto(base+'/lesson.html?id='+id+'&step=1');
@@ -192,6 +195,20 @@ const server=http.createServer((req,res)=>{
     if (index<count-1) await page.click('#next-step');
    }
    assert.ok(await page.locator('#lesson-quiz .quiz-option').count()>=2);
+   if (id==='season-challenge-ui') {
+    assert.match(await page.locator('#season-micro').innerText(),/SHA256SUMS/);
+    await page.locator('#tab-pins').click();
+    assert.equal(await page.locator('#panel-pins .season-pin-card').count(),
+      await page.evaluate(()=>Object.keys(window.SEASON_PROJECT.nodeSpecs).length));
+    assert.match(await page.locator('#panel-pins .season-pin-card').first().textContent(),/On Mouse Enter/);
+    assert.match(await page.locator('[data-step-pin-panel]').innerText(),/Is Valid Index/);
+    await page.locator('#tab-media').click();
+    assert.ok(await page.locator('#panel-media .season-gallery-image img').isVisible());
+    await page.locator('#tab-graph').click();
+    await page.locator('[data-season-delta="1"]').click();
+    assert.equal(await page.locator('.season-paging').getAttribute('data-season-index'),'1');
+    assert.ok(await page.locator('a[download][href$="SeasonChallenge_UI_UE584.zip"]').count());
+   }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   }
   await page.goto(base+'/lesson.html?id=character-sprint&step=4');
@@ -215,7 +232,7 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.isChecked('#active-step-complete'),false);
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress, bridge navigation and 21 upgraded lesson steps.');
+  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress, bridge navigation and all 46 detailed steps.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
 

@@ -258,8 +258,12 @@ if (document.body.dataset.page === 'home') {
   select.innerHTML = '<option value="' + STARTER_ID + '">首屏实验 · 打印角色名称</option>' +
     window.BLUEPRINT_COURSES.map(course => '<option value="' + esc(course.id) + '">' + esc(course.title) + '</option>').join('');
   const open = () => {
+    const root = document.querySelector('#home-graph');
+    const step = window.BLUEPRINT_COURSES.find(course => course.id === select.value)?.steps[0];
     currentGraph?.destroy();
-    currentGraph = mountGraph(document.querySelector('#home-graph'), models[select.value]);
+    currentGraph = undefined;
+    if (step?.graph) mountStepGraph(root,step);
+    else currentGraph = mountGraph(root,models[select.value]);
   };
   select.addEventListener('change', open);
   open();
@@ -285,7 +289,7 @@ function doorModel(hasGuard, simulateFailure) {
   return {nodes, edges, trace: model => window.BlueprintEvaluation.doorTrace(model, simulateFailure, hasGuard)};
 }
 function addDoorDebug() {
-  document.getElementById('lesson-lab').insertAdjacentHTML('afterend',
+  document.getElementById('lesson-graph').insertAdjacentHTML('afterend',
     '<details class="graph-debug"><summary>排错实验 · 开门时的 Accessed None</summary>' +
     '<p>切换为常见错误，运行一次，再添加 Is Valid 对比两个执行分支。</p>' +
     '<div class="graph-debug-controls"><label>运行模式 <select data-door-mode>' +
@@ -352,7 +356,16 @@ function highlightLessonStep(index) {
     currentGraph = undefined;
     mountStepGraph(graphRoot,step);
     detailedCanvas = true;
-    showStepPins(document.querySelector('#panel-pins'),step);
+    const panel = document.querySelector('#panel-pins');
+    if (lesson.id === 'season-challenge-ui') {
+      // Keep the project reference below the step-specific wiring.
+      if (!panel.querySelector('[data-step-pin-panel]')) {
+        panel.innerHTML = '<div data-step-pin-panel></div>';
+      }
+      showStepPins(panel.querySelector('[data-step-pin-panel]'),step);
+    } else {
+      showStepPins(panel,step);
+    }
     return;
   }
   if (!currentGraph || detailedCanvas) {

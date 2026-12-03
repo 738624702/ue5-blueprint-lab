@@ -2,27 +2,7 @@
 (() => {
   'use strict';
 
-  /**
-   * @typedef {{title: string, body: string, help: string, principle: string,
-   *   search: string[], graph: StepGraph}} ExpandedLessonStep
-   * @typedef {{nodes: object[], edges: object[], cases: object[], run: Function}} StepGraph
-   * @typedef {{question: string, choices: string[], correct: number, explanation: string}} MicroChallenge
-   * @typedef {{principle?: string, search?: string[], graph?: StepGraph}} OptionalStepDetails
-   * @typedef {{microChallenge?: MicroChallenge}} OptionalCourseDetails
-   */
-
-  const n = (id, label, type, detail, column, row = 0) =>
-    ({id, label, type, detail, x: 24 + 276 * column, y: 22 + 180 * row});
-  const exec = (from, fromPin, to, toPin = 'Exec') =>
-    ({from, fromPin, to, toPin, kind:'exec', label:fromPin});
-  const data = (from, fromPin, to, toPin) =>
-    ({from, fromPin, to, toPin, kind:'data', label:toPin});
-  const relation = (from, fromPin, to, toPin) =>
-    ({from, fromPin, to, toPin, kind:'relation', label:toPin});
-  const scenario = (label, values = {}) => ({label, values});
-  const quiz = (question, choices, correct, explanation) => ({question, choices, correct, explanation});
-  const step = (title, body, principle, help, search, nodes, edges, cases, run) =>
-    ({title, body, principle, help, search, graph:{nodes, edges, cases, run}});
+  const {node:n,exec,data,relation,scenario,quiz,step,attach} = window.BlueprintLessonDetails;
 
   const begin = n('begin','Event BeginPlay','事件','这个 Actor 开始参与游戏时触发一次。',0);
   const hello = n('print','Print String','函数','In String = Hello UE5。Print to Screen 打开。',1);
@@ -573,12 +553,5 @@
     ],
   };
 
-  for (const course of [first,move,camera,jump,sprint]) {
-    const current = window.BLUEPRINT_COURSES.find(item => item.id === course.id);
-    if (current?.steps.length !== course.steps.length) continue;
-    Object.assign(current, course, {
-      nodes: [...new Map(course.steps.flatMap(item => item.graph.nodes)
-        .map(({label,type,detail}) => [label,{label,type,desc:detail}])).values()],
-    });
-  }
+  attach([first,move,camera,jump,sprint]);
 })();
