@@ -21,23 +21,15 @@ models[STARTER_ID] = {
   nodes: [
     node('begin', 'Event BeginPlay', '事件', '关卡运行时，事件发送一次执行信号。', 24, 18),
     node('print', 'Print String', '函数', '收到执行信号后读取 In String，并把文字写到屏幕。', 600, 18),
-    node('character', 'Get Player Character', '纯函数', 'Player Index = 0，用于找到本地第一个玩家控制的角色。', 24, 154),
-    node('name', 'Get Display Name', '纯函数', '读取对象的显示名，并把 String 交给 Print String。', 312, 154),
+    { ...node('character', 'Get Player Character', '纯函数', 'Player Index = 0，用于找到本地第一个玩家控制的角色。', 24, 154), pure: (_, inputs) => inputs.character },
+    { ...node('name', 'Get Display Name', '纯函数', '读取对象的显示名，并把 String 交给 Print String。', 312, 154), pure: input => input('Object') || 'None' },
   ],
   edges: [
     { ...edge('begin', 'print', 'exec', '执行'), fromPin: 'Then', toPin: 'Exec' },
     { ...edge('character', 'name', 'data', '角色引用'), fromPin: 'Return Value', toPin: 'Object' },
     { ...edge('name', 'print', 'data', '角色名称'), fromPin: 'Return Value', toPin: 'In String' },
   ],
-  trace() {
-    return [
-      { node: 'begin', title: '开始运行', detail: 'BeginPlay 发出执行信号。' },
-      { node: 'print', pulse: [0], title: '执行抵达 Print String', detail: '输出前，Print String 需要读取 In String。' },
-      { node: 'character', pulse: [1], title: '读取角色引用', detail: 'Player Index = 0，返回示例角色的引用。' },
-      { node: 'name', pulse: [2], title: '传递字符串', detail: '角色引用转换为显示名，送到 In String。' },
-      { node: 'print', title: '屏幕输出', detail: 'Print String 收到文字并写到屏幕。', output: 'BP_ThirdPersonCharacter' },
-    ];
-  },
+  trace(model) { return window.BlueprintEvaluation.homeTrace(model); },
 };
 
 const lessonNodes = {
@@ -131,11 +123,9 @@ function renderGraph(model) {
     '" aria-hidden="true">' + wires + '</svg>' + cards + '</div>';
 }
 
-function mountGraph(root, id) {
-  if (currentGraph) currentGraph.destroy();
-  const model = models[id];
+function mountGraph(root, model) {
   const simulation = typeof model.trace === 'function';
-  let frames = simulation ? model.trace() : [];
+  const frames = simulation ? model.trace(model) : [];
   let cursor = -1;
   let selected = -1;
   let timer = null;
@@ -183,6 +173,7 @@ function mountGraph(root, id) {
   function select(index, frame = {}, focusCanvas = true) {
     selected = index;
     const item = model.nodes[index];
+    root.classList.toggle('graph-error', frame.severity === 'error');
     nodes.forEach((button, i) => {
       button.classList.toggle('node-selected', i === index);
       button.setAttribute('aria-pressed', String(i === index));
@@ -195,7 +186,10 @@ function mountGraph(root, id) {
     if (frame.pulse && !reducedMotion.matches) {
       // Restart CSS animation on a wire used in consecutive frames.
       scroll.getBoundingClientRect();
-      frame.pulse.forEach(i => wires[i]?.classList.add('is-pulsing'));
+      frame.pulse.forEach(i => {
+        wires[i]?.classList.add('is-pulsing');
+        wires[i]?.classList.toggle('is-reverse', Boolean(frame.reverse));
+      });
     }
     title.textContent = frame.title || item?.label || (simulation ? '等待运行' : '点击一个节点');
     detail.textContent = frame.detail || item?.detail || (simulation
@@ -238,7 +232,7 @@ function mountGraph(root, id) {
   listen(root.querySelector('[data-graph-reset]'), 'click', reset);
   nodes.forEach((button, i) => listen(button, 'click', () => { clearTimer(); select(i); }));
   reset();
-  currentGraph = {
+  return {
     stop: clearTimer,
     destroy() { clearTimer(); listeners.abort(); },
     highlight(nodeId, message) {
@@ -253,19 +247,66 @@ if (document.body.dataset.page === 'home') {
   const select = document.querySelector('#preview-course');
   select.innerHTML = '<option value="' + STARTER_ID + '">首屏实验 · 打印角色名称</option>' +
     window.BLUEPRINT_COURSES.map(course => '<option value="' + esc(course.id) + '">' + esc(course.title) + '</option>').join('');
-  const open = () => mountGraph(document.querySelector('#home-graph'), select.value);
+  const open = () => {
+    currentGraph?.destroy();
+    currentGraph = mountGraph(document.querySelector('#home-graph'), models[select.value]);
+  };
   select.addEventListener('change', open);
   open();
 }
+
+let debugGraph;
+function doorModel(hasGuard, simulateFailure) {
+  const reference = {
+    ...node('nearby', 'Get NearbyDoor', '纯函数', '返回角色保存的门引用，离开交互范围时为 None。', 24, 163),
+    pure: (_, inputs) => inputs.nearbyDoor,
+  };
+  const press = node('press', 'IA_Interact (E)', '输入事件', 'Started 向后传递白色执行信号。', 24, 18);
+  const open = node('open', 'OpenDoor', '函数调用', '只在 Target 指向有效的门实例时执行。', hasGuard ? 625 : 330, 18);
+  const guard = node('guard', 'Is Valid', '有效性判断', 'Is Valid 走开门分支，Is Not Valid 走安全退出分支。', 325, 68);
+  const skip = node('skip', '安全跳过', '结果 · 无效分支', '此处记录跳过调用的结果。', 625, 168);
+  const exec = (from, to, fromPin, toPin = 'Exec') => ({from, to, kind:'exec', label:fromPin, fromPin, toPin});
+  const input = (to, toPin) => ({from:'nearby', to, kind:'data', label:'对象引用', fromPin:'NearbyDoor', toPin});
+  const nodes = hasGuard ? [press, guard, open, skip, reference] : [press, open, reference];
+  const edges = hasGuard
+    ? [exec('press','guard','Started'), exec('guard','open','Is Valid'), input('guard','Input Object'),
+      exec('guard','skip','Is Not Valid'), input('open','Target')]
+    : [exec('press','open','Started'), input('open','Target')];
+  return {nodes, edges, trace: model => window.BlueprintEvaluation.doorTrace(model, simulateFailure, hasGuard)};
+}
+function addDoorDebug() {
+  document.getElementById('lesson-lab').insertAdjacentHTML('afterend',
+    '<details class="graph-debug"><summary>排错实验 · 开门时的 Accessed None</summary>' +
+    '<p>切换为常见错误，运行一次，再添加 Is Valid 对比两个执行分支。</p>' +
+    '<div class="graph-debug-controls"><label>运行模式 <select data-door-mode>' +
+    '<option value="normal">正常模式 · 已靠近门</option><option value="error">常见错误 · 门引用为空</option>' +
+    '</select></label><label><input type="checkbox" data-door-guard> 添加 Is Valid</label></div>' +
+    '<div id="door-debug-graph"></div></details>');
+  const root = document.querySelector('.graph-debug');
+  const mode = root.querySelector('[data-door-mode]');
+  const guard = root.querySelector('[data-door-guard]');
+  const mount = () => {
+    debugGraph?.destroy();
+    debugGraph = mountGraph(root.querySelector('#door-debug-graph'), doorModel(guard.checked, mode.value === 'error'));
+  };
+  root.addEventListener('toggle', () => {
+    if (root.open && !debugGraph) mount();
+    else if (!root.open) debugGraph?.stop();
+  });
+  mode.addEventListener('change', mount);
+  guard.addEventListener('change', mount);
+}
+
 if(window.BlueprintLesson){
 const {lesson,material,showStep}=window.BlueprintLesson;
-mountGraph(document.querySelector('#lesson-graph'),lesson.id);
+if (lesson.id === 'door-interaction') addDoorDebug();
+currentGraph = mountGraph(document.querySelector('#lesson-graph'), models[lesson.id]);
 const highlightLessonStep = index => currentGraph.highlight(lessonNodes[lesson.id]?.[index]);
 highlightLessonStep(window.BlueprintLesson.getStepIndex());
 window.addEventListener('blueprint:step', event => highlightLessonStep(event.detail.index));
 window.addEventListener('blueprint:lab',e=>currentGraph.highlight(e.detail.node,e.detail.message));
 const tabs=[...document.querySelectorAll('[data-tab]')];
-function activate(tab,focus=false){currentGraph.stop();tabs.forEach(b=>{const on=b===tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;document.getElementById('panel-'+b.dataset.tab).hidden=!on});if(focus)tab.focus()}
+function activate(tab,focus=false){currentGraph.stop();debugGraph?.stop();tabs.forEach(b=>{const on=b===tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;document.getElementById('panel-'+b.dataset.tab).hidden=!on});if(focus)tab.focus()}
 tabs.forEach((b,i)=>{b.addEventListener('click',()=>activate(b));b.addEventListener('keydown',e=>{let next;if(e.key==='ArrowRight')next=(i+1)%tabs.length;if(e.key==='ArrowLeft')next=(i+tabs.length-1)%tabs.length;if(e.key==='Home')next=0;if(e.key==='End')next=tabs.length-1;if(next!==undefined){e.preventDefault();activate(tabs[next],true)}})});
 const pins=document.querySelector('#panel-pins'),media=document.querySelector('#panel-media'),paper=document.querySelector('#panel-paper');
 const materialJump=material?`<p class="material-focus">本课素材焦点：第 ${material.stepNumber} 步「${esc(material.originalStepTitle)}」 <button type="button" data-material-jump>打开该步骤 →</button></p>`:'';
@@ -281,5 +322,5 @@ paper.innerHTML=`<div class="material-content"><h2>Paper2D 后续方向</h2><p c
 }
 document.addEventListener('click',e=>{if(e.target.closest('[data-material-jump]'))showStep(material.stepIndex,true)});
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&currentGraph)currentGraph.stop()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){currentGraph?.stop();debugGraph?.stop()}});
 })();

@@ -86,3 +86,12 @@
 @media(prefers-reduced-motion: reduce) {
   .graph-wires .is-pulsing .wire-pulse { animation: none; }
 }
+.graph-debug { margin-top: 18px; background: var(--panel-2); padding: 12px; border-radius: 7px; }
+.graph-debug summary { display: flex; align-items: center; cursor: pointer; font-weight: 600; min-height: 44px; }
+.graph-debug summary::before { content: '+'; margin-right: 8px; color: #a9ccb5; }
+.graph-debug[open] summary::before { content: '−'; }
+.graph-debug p { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+.graph-debug-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 12px; }
+.graph-debug-controls label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; font-size: 13px; }
+.graph-error [data-node-title], .graph-error [data-graph-output] { color: #ffadad; }
+.graph-error .node-selected { outline-color: #ffadad; }
