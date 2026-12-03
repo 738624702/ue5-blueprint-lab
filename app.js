@@ -50,6 +50,15 @@ if (page === 'courses') {
  let active = modules.includes(params.get('module')) ? params.get('module') : '全部';
  let stageId = stages.find(stage => stage.id === params.get('stage'))?.id || '';
  term.value = params.get('q') || '';
+ const categoryButtons = modules.map(module => {
+   const button = document.createElement('button');
+   button.type = 'button';
+   button.className = 'filter';
+   button.dataset.module = module;
+   button.textContent = module;
+   return button;
+ });
+ bar.replaceChildren(...categoryButtons);
  const stagePicker = document.createElement('label');
  stagePicker.className = 'course-stage';
  stagePicker.innerHTML = '学习阶段 <select id="course-stage"><option value="">全部阶段</option>' +
@@ -63,8 +72,11 @@ if (page === 'courses') {
  function draw() {
    const q = term.value.trim().toLocaleLowerCase();
    const stage = stages.find(item => item.id === stageId);
-   bar.innerHTML = modules.map(module => '<button class="filter ' + (active === module ? 'active' : '') +
-     '" type="button" data-module="' + esc(module) + '" aria-pressed="' + (active === module) + '">' + esc(module) + '</button>').join('');
+   for (const button of categoryButtons) {
+     const pressed = button.dataset.module === active;
+     button.classList.toggle('active',pressed);
+     button.setAttribute('aria-pressed',String(pressed));
+   }
    stageTopics.hidden = !stage?.topics;
    stageTopics.textContent = stage?.topics?.map(topic => topic.title + (topic.status === 'planned' ? '（规划中）' : '（可练习）')).join(' · ') || '';
    const matches = courses.filter(course => (active === '全部' || course.module === active) &&
