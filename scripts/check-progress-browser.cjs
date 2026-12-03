@@ -9,7 +9,7 @@ const server=http.createServer((req,res)=>{
  const full=path.resolve(root,'.'+name);if(!full.startsWith(root+path.sep)){res.writeHead(403);res.end();return}
  try{let body=fs.readFileSync(full);
  if(name.endsWith('.html')){
-  let text=body.toString('utf8');if(older)text=text.replace(/<script src="(?:season-data|bridge-data|roadmap-foundations)[.]js[^"]*" defer><[/]script>/g,'');body=Buffer.from(text);
+  let text=body.toString('utf8');if(older)text=text.replace(/<script src="(?:season-data|bridge-data|roadmap-foundations|roadmap-third-person|roadmap-first-person)[.]js[^"]*" defer><[/]script>/g,'');body=Buffer.from(text);
  }
  res.setHeader('Content-Type',name.endsWith('.js')?'text/javascript; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8');res.end(body);
  }catch{res.writeHead(404);res.end('Not found')}
@@ -41,14 +41,14 @@ async function jsonDownload(page){
   const b=await page.evaluate(()=>({format:'blueprintlab-backup',version:1,lessons:window.BLUEPRINT_COURSES.map(c=>({id:c.id,completed:c.steps.map((_,i)=>i===0),view:c.steps.length-1,notes:c.id==='season-challenge-ui'?'赛季笔记':c.id==='blueprint-communication'?'桥梁课笔记':'原课程笔记'}))}));
   await page.goto(origin+'/old/lesson.html?id=first-blueprint');
   await page.click('[data-open-backup]');await page.locator('.paste-backup summary').click();await page.fill('#backup-json',JSON.stringify(b));await page.click('#restore-pasted');
-  assert.match(await page.textContent('#backup-feedback'),/已合并 8.*另有 6/);
+  assert.match(await page.textContent('#backup-feedback'),/已合并 8.*另有 14/);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('blueprintlab:v1:first-blueprint'))[0]),true);checks++;
-  const exported=await jsonDownload(page);assert.equal(exported.lessons.length,8);assert.equal(exported.deferredLessons.length,6);assert.equal(exported.deferredLessons.find(row=>row.id==='season-challenge-ui').notes,'赛季笔记');checks++;
-  await page.reload();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('blueprintlab:deferred-lessons:v1')).length),6);checks++;
+  const exported=await jsonDownload(page);assert.equal(exported.lessons.length,8);assert.equal(exported.deferredLessons.length,14);assert.equal(exported.deferredLessons.find(row=>row.id==='season-challenge-ui').notes,'赛季笔记');checks++;
+  await page.reload();assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('blueprintlab:deferred-lessons:v1')).length),14);checks++;
   await page.goto(origin+'/lesson.html?id=season-challenge-ui');
   await page.waitForSelector('#season-micro li');assert.equal(await page.inputValue('#lesson-notes'),'赛季笔记');assert.equal(await page.evaluate(()=>window.BlueprintLesson.getStepIndex()),7);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('blueprintlab:deferred-lessons:v1')).length),0);checks++;
-  await page.click('[data-open-backup]');await page.setInputFiles('#import-progress',{name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(b))});await page.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 14'));
-  const full=await jsonDownload(page);assert.equal(full.lessons.length,14);assert.equal(full.lessons.find(row=>row.id==='blueprint-communication').notes,'桥梁课笔记');assert.equal(full.deferredLessons,undefined);checks++;
+  await page.click('[data-open-backup]');await page.setInputFiles('#import-progress',{name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(b))});await page.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 22'));
+  const full=await jsonDownload(page);assert.equal(full.lessons.length,22);assert.equal(full.lessons.find(row=>row.id==='blueprint-communication').notes,'桥梁课笔记');assert.equal(full.deferredLessons,undefined);checks++;
   await page.click('[data-close-backup]');await page.fill('#lesson-notes','追加的浏览器笔记');await page.check('#active-step-complete');await page.reload();
   assert.equal(await page.inputValue('#lesson-notes'),'追加的浏览器笔记');assert.equal(await page.isChecked('#active-step-complete'),true);checks++;
   assert.deepEqual(errors,[]);await context.close();

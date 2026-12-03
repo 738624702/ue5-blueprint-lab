@@ -86,6 +86,14 @@
             matches.push({label,course,step:index+1,rank:name.startsWith(value)?0:1,status:'ready'});
           }
         });
+        for (const label of course.tags || []) {
+          const name = normalize(label);
+          if (!name.includes(value) || matches.some(match => match.course?.id === course.id &&
+            normalize(match.label) === name)) continue;
+          const step = course.steps.findIndex(step =>
+            normalize(step.title + ' ' + step.body + ' ' + step.search?.join(' ')).includes(name));
+          matches.push({label,course,step:step < 0 ? 1 : step+1,rank:2,status:'ready'});
+        }
         for (const item of course.nodes) {
           if (!normalize(item.label).includes(value) || matches.some(match => match.course?.id === course.id && normalize(match.label) === normalize(item.label))) continue;
           const i = course.steps.findIndex(step => normalize(step.body + ' ' + step.help).includes(normalize(item.label)));
