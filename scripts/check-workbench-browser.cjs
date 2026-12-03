@@ -172,9 +172,50 @@ const server=http.createServer((req,res)=>{
    }
    await catalog.close();
   }
+  await page.setViewportSize({width:390,height:844});
+  const expanded = [
+   ['first-blueprint',4],['character-move',4],['camera-follow',4],['character-jump',4],['character-sprint',5],
+  ];
+  for (const [id, count] of expanded) {
+   await page.goto(base+'/lesson.html?id='+id+'&step=1');
+   const graph=page.locator('#lesson-graph');
+   assert.equal(await page.locator('[data-step-nav]').count(),count);
+   for (let index=0; index<count; index++) {
+    assert.equal(await graph.locator('#step-scenario').count(),1);
+    assert.match(await page.locator('#active-step-principle').textContent(),/原理/);
+    assert.match(await page.locator('#active-step-help').textContent(),/避坑/);
+    await graph.locator('[data-graph-next]').click();
+    assert.ok(await graph.locator('.node-selected').count());
+    await page.locator('#tab-pins').click();
+    assert.match(await page.locator('#panel-pins').innerText(),/英文搜索词/);
+    await page.locator('#tab-graph').click();
+    if (index<count-1) await page.click('#next-step');
+   }
+   assert.ok(await page.locator('#lesson-quiz .quiz-option').count()>=2);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  }
+  await page.goto(base+'/lesson.html?id=character-sprint&step=4');
+  const sprint=page.locator('#lesson-graph');
+  await sprint.locator('#step-scenario').selectOption({label:'空中按 Shift'});
+  for (let frame=0; frame<10; frame++) {
+   await sprint.locator('[data-graph-next]').click();
+   if ((await sprint.locator('output').textContent())==='保持当前速度上限') break;
+  }
+  assert.equal(await sprint.locator('output').textContent(),'保持当前速度上限');
+  await page.goto(base+'/lesson.html?id=first-blueprint&step=3');
+  const intro=page.locator('#lesson-graph');
+  await intro.locator('[data-graph-play]').click();
+  await page.waitForFunction(()=>document.querySelector('#lesson-graph output').textContent==='Hello UE5');
+  await page.waitForFunction(()=>document.querySelector('#lesson-graph [data-node-id="delay"]').classList.contains('node-selected'));
+  assert.equal(await intro.locator('output').textContent(),'Hello UE5');
+  await page.waitForFunction(()=>document.querySelector('#lesson-graph output').textContent==='Hello UE5 → 2秒后执行');
+  await page.click('#next-step');
+  await page.locator('#lesson-quiz [data-answer="1"]').click();
+  assert.match(await page.locator('#lesson-completion-status').textContent(),/已完成/);
+  assert.equal(await page.isChecked('#active-step-complete'),false);
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress and bridge navigation.');
+  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress, bridge navigation and 21 upgraded lesson steps.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
 

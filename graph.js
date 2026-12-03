@@ -226,7 +226,8 @@ function mountGraph(root, model) {
     if (!playing) return;
     advance();
     if (simulation ? cursor === frames.length - 1 : selected === nodes.length - 1) { clearTimer(); return; }
-    timer = setTimeout(tick, reducedMotion.matches ? 380 : 980);
+    const beat = reducedMotion.matches ? 380 : 980;
+    timer = setTimeout(tick, Math.max(beat, simulation ? frames[cursor + 1]?.waitMs || 0 : 0));
   }
   listen(play, 'click', () => {
     if (playing) { clearTimer(); return; }
@@ -306,19 +307,68 @@ function addDoorDebug() {
   guard.addEventListener('change', mount);
 }
 
+function mountStepGraph(root, step) {
+  const {graph} = step;
+  root.innerHTML = '<div class="step-simulation-controls"><label for="step-scenario">实验情景</label>' +
+    '<select id="step-scenario">' + graph.cases.map((example,index) =>
+      '<option value="' + index + '">' + esc(example.label) + '</option>').join('') + '</select></div>' +
+    '<p class="step-simulation-note">网页概念实验。单步可跳过等待；运行时会演示延迟。请到 UE5 验收结果。</p>' +
+    '<div data-step-canvas></div>';
+  const picker = root.querySelector('select');
+  function loadCase() {
+    currentGraph?.destroy();
+    const index = Number(picker.value);
+    currentGraph = mountGraph(root.querySelector('[data-step-canvas]'), {
+      ...graph, trace: model => window.BlueprintStepRuntime.trace(model,index),
+    });
+  }
+  loadCase();
+  picker.addEventListener('change',loadCase);
+}
+
+function showStepPins(panel, step) {
+  const names = new Map(step.graph.nodes.map(item => [item.id,item.label]));
+  const links = step.graph.edges.map(wire =>
+    '<div class="pin-row"><span class="pin-kind">' +
+    ({exec:'执行',data:'数据',relation:'关系'})[wire.kind] +
+    '</span><div><strong>' + esc(names.get(wire.from) + ' · ' + wire.fromPin) +
+    '</strong><span class="pin-arrow">→</span><strong>' +
+    esc(names.get(wire.to) + ' · ' + wire.toPin) + '</strong></div></div>').join('');
+  panel.innerHTML = '<div class="material-content"><h2>本步节点与引脚</h2><p>英文搜索词 · ' +
+    step.search.map(esc).join('、') + '</p><p>' + esc(step.principle) + '</p>' +
+    (links ? '<div class="pin-list">' + links + '</div>' : '<p>本步只有事件节点。下一步连接它的白色执行出口。</p>') +
+    '</div>';
+}
+
 if(window.BlueprintLesson){
 const {lesson,material,showStep}=window.BlueprintLesson;
+const graphRoot = document.querySelector('#lesson-graph');
+let detailedCanvas = false;
 if (lesson.id === 'door-interaction') addDoorDebug();
-currentGraph = mountGraph(document.querySelector('#lesson-graph'), models[lesson.id]);
-const highlightLessonStep = index => currentGraph.highlight(lessonNodes[lesson.id]?.[index]);
-highlightLessonStep(window.BlueprintLesson.getStepIndex());
+function highlightLessonStep(index) {
+  const step = lesson.steps[index];
+  if (step.graph) {
+    currentGraph?.destroy();
+    currentGraph = undefined;
+    mountStepGraph(graphRoot,step);
+    detailedCanvas = true;
+    showStepPins(document.querySelector('#panel-pins'),step);
+    return;
+  }
+  if (!currentGraph || detailedCanvas) {
+    currentGraph?.destroy();
+    currentGraph = mountGraph(graphRoot,models[lesson.id]);
+    detailedCanvas = false;
+  }
+  currentGraph.highlight(lessonNodes[lesson.id]?.[index]);
+}
 window.addEventListener('blueprint:step', event => highlightLessonStep(event.detail.index));
 window.addEventListener('blueprint:lab',e=>currentGraph.highlight(e.detail.node,e.detail.message));
 const tabs=[...document.querySelectorAll('[data-tab]')];
 function activate(tab,focus=false){currentGraph.stop();debugGraph?.stop();tabs.forEach(b=>{const on=b===tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;document.getElementById('panel-'+b.dataset.tab).hidden=!on});if(tab.dataset.tab==='graph')currentGraph.centerSelected();if(focus)tab.focus()}
 tabs.forEach((b,i)=>{b.addEventListener('click',()=>activate(b));b.addEventListener('keydown',e=>{let next;if(e.key==='ArrowRight')next=(i+1)%tabs.length;if(e.key==='ArrowLeft')next=(i+tabs.length-1)%tabs.length;if(e.key==='Home')next=0;if(e.key==='End')next=tabs.length-1;if(next!==undefined){e.preventDefault();activate(tabs[next],true)}})});
 const pins=document.querySelector('#panel-pins'),media=document.querySelector('#panel-media'),paper=document.querySelector('#panel-paper');
-const materialJump=material?`<p class="material-focus">本课素材焦点：第 ${material.stepNumber} 步「${esc(material.originalStepTitle)}」 <button type="button" data-material-jump>打开该步骤 →</button></p>`:'';
+const materialJump=material?`<p class="material-focus">本课素材焦点：第 ${material.stepNumber} 步「${esc(lesson.steps[material.stepIndex]?.title || material.originalStepTitle)}」 <button type="button" data-material-jump>打开该步骤 →</button></p>`:'';
 if(material){
 pins.innerHTML=`<div class="material-content"><h2>逐引脚连接规格</h2><p>${esc(material.websiteCopy.lead)}</p>${materialJump}<p class="material-notice">规格已整理；尚未在 UE5 编辑器中搭建和验证。Exec In/Out 表示白执行引脚。</p><label class="graph-picker">选择蓝图区域<select id="pin-graph-select">${material.graphs.map((g,i)=>`<option value="${i}">${esc(g.title)}</option>`).join('')}</select></label><div id="pin-graph-content"></div><details><summary>变量与参数</summary>${material.parameters.map(p=>`<div class="parameter-entry"><strong>${esc(p.name)}</strong><span>${esc(p.type)}</span><p>${esc(p.value)} · ${esc(p.purpose)}</p></div>`).join('')}</details><details><summary>在 UE5 中如何验收</summary><ul>${material.acceptance.map(a=>`<li>${esc(a)}</li>`).join('')}</ul></details></div>`;
 function drawPins(){const g=material.graphs[Number(document.querySelector('#pin-graph-select').value)];document.querySelector('#pin-graph-content').innerHTML=`<p class="graph-location">${esc(g.blueprint)}</p><ol class="node-order">${g.nodeOrder.map(n=>`<li>${esc(n)}</li>`).join('')}</ol><div class="pin-list">${g.connections.map(c=>`<div class="pin-row"><span class="pin-kind">${({exec:'执行',data:'数据',literal:'默认值'})[c.kind]}</span><div><strong>${esc(c.from)}</strong><span class="pin-arrow">→</span><strong>${esc(c.to)}</strong>${c.note?`<p>${esc(c.note)}</p>`:''}</div></div>`).join('')}</div>`}document.querySelector('#pin-graph-select').addEventListener('change',drawPins);drawPins();
@@ -329,6 +379,10 @@ pins.innerHTML=`<div class="material-content"><h2>本课节点操作</h2><p>本�
 media.innerHTML='<div class="material-content"><h2>本课截图尚未制作</h2><p>当前提供概念图、文字步骤和浏览器实验。真实编辑器截图将在后续制作后补充。</p></div>';
 paper.innerHTML=`<div class="material-content"><h2>Paper2D 后续方向</h2><p class="material-notice">当前为规划，尚无横版工程。</p><p>${lesson.id==='character-jump'?'PaperCharacter 可以沿用 Jump / Stop Jumping；保持 Z 轴跳跃、锁定 Y 轴，再用 Is Falling 切换空中 Flipbook。':lesson.id==='camera-follow'?'横版镜头通常固定侧视方向，配合 XZ 平面移动；本课自由旋转镜头需要另作改造，不能直接照搬。':'先在 UE5 中理解事件与执行线，再将同样的事件驱动思路用于 PaperCharacter 与 Flipbook。'}</p></div>`;
 }
+if (lesson.steps.some(step => step.graph)) {
+  media.innerHTML = '<div class="material-content"><h2>编辑器验收</h2><p>' + esc(lesson.check) + '</p><p>目前提供网页概念实验和文字步骤。UE5 编辑器实拍待补充。</p></div>';
+}
+highlightLessonStep(window.BlueprintLesson.getStepIndex());
 document.addEventListener('click',e=>{if(e.target.closest('[data-material-jump]'))showStep(material.stepIndex,true)});
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden){currentGraph?.stop();debugGraph?.stop()}});

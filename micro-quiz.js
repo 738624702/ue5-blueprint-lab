@@ -22,7 +22,12 @@
     ['为奖励和条件加两个独立索引','检查 CommitStage 是否统一刷新两者','每帧重建所有控件'],
     1, '奖励、标题、分页和条件应来自同一次阶段提交。',
   ];
-  const [question, choices, correct, explanation] = bank[lesson.lesson.id];
+  const existing = bank[lesson.lesson.id];
+  const challenge = lesson.lesson.microChallenge || (existing && {
+    question:existing[0], choices:existing[1], correct:existing[2], explanation:existing[3],
+  });
+  if (!challenge) return;
+  const {question, choices, correct, explanation} = challenge;
   const quiz = document.querySelector('#lesson-quiz');
   function update() {
     const passed = lesson.hasPassedQuiz();

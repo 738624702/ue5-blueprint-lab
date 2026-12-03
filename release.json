@@ -1,6 +1,6 @@
 {
   "site": "blueprint-lab",
-  "release": "3.3.0",
+  "release": "3.4.0",
   "source_repository": "https://github.com/738624702/ue5-blueprint-lab",
   "default_branch": "main",
   "backup_format": 1,
@@ -12,6 +12,7 @@
     "search-quiz-and-editor-snippets",
     "mobile-course-catalog",
     "course-node-tags-and-progress",
-    "blueprint-communication-bridge"
+    "blueprint-communication-bridge",
+    "detailed-lessons-01-05"
   ]
 }

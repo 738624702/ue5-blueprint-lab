@@ -18,8 +18,8 @@
     ['Cast To','Casting 类型转换','blueprint-communication',1],
     ['Blueprint Interface','BPI_Interactable Interact Message 接口','blueprint-communication',2],
     ['Event Dispatcher','Bind Event Call Unbind Event 事件分发器','blueprint-communication',3],
-    ['Event BeginPlay','Begin Play 起始事件','first-blueprint',2],
-    ['Print String','打印 字符串 调试','first-blueprint',3],
+    ['Event BeginPlay','Begin Play 起始事件','first-blueprint',1],
+    ['Print String','打印 字符串 调试','first-blueprint',2],
     ['Get Player Character','获取玩家角色','first-blueprint',3],
     ['Get Display Name','显示名','first-blueprint',3],
     ['IA_Move','Enhanced Input Axis2D 输入','character-move',2],
@@ -30,7 +30,7 @@
     ['Jump','IA_Jump Started 起跳','character-jump',2],
     ['Stop Jumping','Canceled Completed 停止跳跃','character-jump',3],
     ['Is Falling','落地 空中','character-jump',4],
-    ['IA_Sprint','冲刺输入 Enhanced Input','character-sprint',2],
+    ['IA_Sprint','冲刺输入 Enhanced Input','character-sprint',1],
     ['Set Max Walk Speed','IA_Sprint SprintSpeed WalkSpeed','character-sprint',4],
     ['Event AnyDamage','收到伤害','health-variables',2],
     ['Clamp (Float)','Clamp 限制范围 生命值','health-variables',3],
@@ -76,6 +76,14 @@
           const step = exact < 0 ? 1 : exact + 1;
           matches.push({label:exact < 0 ? course.title : course.steps[exact].title, course, step, rank:2, status:'ready'});
         }
+        course.steps.forEach((step,index) => {
+          for (const label of step.search || []) {
+            const name = normalize(label);
+            if (!name.includes(value) || matches.some(match => match.course?.id === course.id &&
+              match.step === index + 1 && normalize(match.label) === name)) continue;
+            matches.push({label,course,step:index+1,rank:name.startsWith(value)?0:1,status:'ready'});
+          }
+        });
         for (const item of course.nodes) {
           if (!normalize(item.label).includes(value) || matches.some(match => match.course?.id === course.id && normalize(match.label) === normalize(item.label))) continue;
           const i = course.steps.findIndex(step => normalize(step.body + ' ' + step.help).includes(normalize(item.label)));
