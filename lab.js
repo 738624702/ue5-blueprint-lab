@@ -51,15 +51,4 @@ const yaw=$('#move-yaw');if(yaw)yaw.addEventListener('input',()=>{state.yaw=Numb
 const camera=$('#camera-length');if(camera)camera.addEventListener('input',()=>{state.camera=Number(camera.value);render();publish('arm','修改弹簧臂目标长度；真实引擎中的墙体碰撞还可能缩短实际距离。')});
 if(id==='health-ui')for(const [selector,field] of [['#lab-current-hp','hp'],['#lab-max-hp','max']])$(selector).addEventListener('input',e=>{state[field]=clamp(Number(e.target.value)||0,0,200);healthRender();publish('percent','角色主动传入血量；Max>0 时计算并限制到 0～1，否则显示空血条。')});
 render();$('#lab-detail').textContent=lesson.concept;
-const questions={
-'first-blueprint':['BeginPlay 已连接但运行时没有输出，先检查什么？',['Actor 是否放入关卡','天空颜色','窗口大小'],0,'Actor 必须真实存在于运行关卡中才会触发。'],
-'character-move':['IA_Move 主要提供哪类数据？',['二维移动输入意图','碰撞盒尺寸','血量'],0,'Axis2D 提供二维输入，之后才转换成世界方向。'],
-'camera-follow':['拉远第三人称镜头应该改哪个参数？',['Jump Z Velocity','Target Arm Length','Max Walk Speed'],1,'Target Arm Length 是弹簧臂目标距离。'],
-'character-jump':['空格 Started 应调用哪个角色函数？',['Stop Jumping','Set Percent','Jump'],2,'Jump 请求起跳，结束输入时调用 Stop Jumping。'],
-'character-sprint':['松开 Shift 后应该怎么做？',['销毁角色','恢复 WalkSpeed','关闭输入'],1,'Completed 与 Canceled 都应有恢复分支。'],
-'health-variables':['20 HP 受到 25 伤害，Clamp 后是多少？',['-5','25','0'],2,'Clamp(20−25,0,100)=0。'],
-'door-interaction':['调用 OpenDoor 前先判断什么？',['角色等级','Is Valid(NearbyDoor)','窗口分辨率'],1,'先验证目标引用，避免访问 None。'],
-'health-ui':['75/100 的 Progress Bar.Percent 应是多少？',['0.75','75','100'],0,'Progress Bar 使用 0～1 的比例。']};
-const q=questions[id],quiz=document.querySelector('#lesson-quiz');quiz.innerHTML=`<p class="quiz-question">${esc(q[0])}</p><div class="quiz-options">${q[1].map((v,i)=>`<button type="button" class="quiz-option" data-answer="${i}">${String.fromCharCode(65+i)}. ${esc(v)}</button>`).join('')}</div><p class="quiz-feedback" role="status" aria-live="polite">选择答案查看解析；自测不会自动确认 UE5 实作。</p>`;
-quiz.addEventListener('click',e=>{const b=e.target.closest('[data-answer]');if(!b)return;quiz.querySelectorAll('[data-answer]').forEach(el=>{el.classList.toggle('correct',Number(el.dataset.answer)===q[2]);el.classList.toggle('incorrect',el===b&&Number(b.dataset.answer)!==q[2])});quiz.querySelector('.quiz-feedback').textContent=`${Number(b.dataset.answer)===q[2]?'回答正确。':'还差一点。'}${q[3]}`});
 })();

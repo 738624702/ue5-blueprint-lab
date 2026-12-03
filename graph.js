@@ -15,6 +15,13 @@ const models={
 'health-ui':{nodes:[node('create','Create / 保存 HUDRef','初始化','角色创建 WBP_HUD，保存返回值、Add to Viewport，并首次调用 UpdateHP。',20,20),node('health','Set CurrentHealth','角色写入','先完成生命状态写入，再触发 UI 更新，不使用每帧属性绑定。',20,230),node('update','UpdateHP','主动传值','HUDRef 有效时，传入 CurrentHealth 与 MaxHealth。Widget 不反向读取角色。',330,130),node('ratio','Max>0 → Current / Max','纯数据 + 分支','MaxHealth>0 才计算比例并 Clamp 到 0～1；否则直接显示 0。',640,130),node('percent','Set Percent','控件调用','Target=HPBar，In Percent 是 0～1。75/100=0.75，而不是 75。',640,320)],edges:[edge('create','update','exec','首刷'),edge('health','update','exec','变化后刷新'),edge('update','ratio','data','两个 Float'),edge('ratio','percent','data','安全比例')]}
 };
 Object.assign(models,window.BLUEPRINT_GRAPH_MODELS||{});
+const seasonModel = models['season-challenge-ui'];
+if (seasonModel) {
+  models['season-challenge-ui'] = {
+    nodes: [...seasonModel.nodes, node('objectives', 'Get Objectives', '纯数据', '概念图中的条件数组来自当前阶段。每个条目交给 ListView 生成或刷新对应的 Widget。', 24, 230)],
+    edges: [...seasonModel.edges, {...edge('objectives', 'conditions', 'data', 'Objectives'), pinType:'array'}],
+  };
+}
 
 const STARTER_ID = 'blueprint-starter';
 models[STARTER_ID] = {
@@ -47,7 +54,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let currentGraph;
 
 function visualType(item) {
-  if (item.label.includes('Is Valid') || /判断|分支流程/.test(item.type)) return 'control';
+  if (item.label.includes('Is Valid') || /判断|分支流程|纯数据 \+ 分支/.test(item.type)) return 'control';
   if (/纯|对象引用|组件引用/.test(item.type)) return 'pure';
   if (/事件|角色输入/.test(item.type)) return 'event';
   if (/结果|状态观察/.test(item.type)) return 'control';
@@ -157,7 +164,7 @@ function mountGraph(root, model) {
     element.addEventListener(event, callback, {signal: listeners.signal});
   }
   function center(button, smooth = true) {
-    if (!button || scroll.scrollWidth <= scroll.clientWidth) return;
+    if (!button || !scroll.clientWidth || scroll.scrollWidth <= scroll.clientWidth) return;
     const rect = button.getBoundingClientRect();
     const viewport = scroll.getBoundingClientRect();
     const target = scroll.scrollLeft + rect.left - viewport.left + (rect.width - viewport.width) / 2;
@@ -234,6 +241,7 @@ function mountGraph(root, model) {
   reset();
   return {
     stop: clearTimer,
+    centerSelected() { center(nodes[selected], false); },
     destroy() { clearTimer(); listeners.abort(); },
     highlight(nodeId, message) {
       const index = model.nodes.findIndex(item => item.id === nodeId);
@@ -306,7 +314,7 @@ highlightLessonStep(window.BlueprintLesson.getStepIndex());
 window.addEventListener('blueprint:step', event => highlightLessonStep(event.detail.index));
 window.addEventListener('blueprint:lab',e=>currentGraph.highlight(e.detail.node,e.detail.message));
 const tabs=[...document.querySelectorAll('[data-tab]')];
-function activate(tab,focus=false){currentGraph.stop();debugGraph?.stop();tabs.forEach(b=>{const on=b===tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;document.getElementById('panel-'+b.dataset.tab).hidden=!on});if(focus)tab.focus()}
+function activate(tab,focus=false){currentGraph.stop();debugGraph?.stop();tabs.forEach(b=>{const on=b===tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;document.getElementById('panel-'+b.dataset.tab).hidden=!on});if(tab.dataset.tab==='graph')currentGraph.centerSelected();if(focus)tab.focus()}
 tabs.forEach((b,i)=>{b.addEventListener('click',()=>activate(b));b.addEventListener('keydown',e=>{let next;if(e.key==='ArrowRight')next=(i+1)%tabs.length;if(e.key==='ArrowLeft')next=(i+tabs.length-1)%tabs.length;if(e.key==='Home')next=0;if(e.key==='End')next=tabs.length-1;if(next!==undefined){e.preventDefault();activate(tabs[next],true)}})});
 const pins=document.querySelector('#panel-pins'),media=document.querySelector('#panel-media'),paper=document.querySelector('#panel-paper');
 const materialJump=material?`<p class="material-focus">本课素材焦点：第 ${material.stepNumber} 步「${esc(material.originalStepTitle)}」 <button type="button" data-material-jump>打开该步骤 →</button></p>`:'';

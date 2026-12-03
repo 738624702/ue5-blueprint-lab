@@ -6,17 +6,17 @@ function validate(rows){
  if(!Array.isArray(rows)||rows.length>1000)fail();
  const seen=new Set();
  return rows.map(row=>{
-  if(!row||typeof row.id!=='string'||!row.id.trim()||row.id.length>200||!Array.isArray(row.completed)||row.completed.length<1||row.completed.length>1000||row.completed.some(v=>typeof v!=='boolean')||typeof row.notes!=='string'||row.notes.length>10000||!Number.isInteger(row.view)||row.view<0||row.view>=row.completed.length)fail();
+  if(!row||typeof row.id!=='string'||!row.id.trim()||row.id.length>200||!Array.isArray(row.completed)||row.completed.length<1||row.completed.length>1000||row.completed.some(v=>typeof v!=='boolean')||typeof row.notes!=='string'||row.notes.length>10000||(row.quizPassed!==undefined&&typeof row.quizPassed!=='boolean')||!Number.isInteger(row.view)||row.view<0||row.view>=row.completed.length)fail();
   const key=row.id+'\0'+row.completed.length;
   if(seen.has(key))fail();
   seen.add(key);
-  return {id:row.id,completed:[...row.completed],view:row.view,notes:row.notes};
+  return {id:row.id,completed:[...row.completed],view:row.view,notes:row.notes,...(row.quizPassed ? {quizPassed:true} : {})};
  });
 }
 function merge(old,row){
  const notes=old.notes&&row.notes&&old.notes!==row.notes&&!old.notes.includes(row.notes)?old.notes+'\n\n[导入的笔记]\n'+row.notes:old.notes||row.notes;
  if(notes.length>10000)throw Error('合并后笔记超过 10000 字，请整理后再导入。');
- return {...row,completed:old.completed.map((v,i)=>v||row.completed[i]),notes};
+ return {...row,completed:old.completed.map((v,i)=>v||row.completed[i]),notes,...(old.quizPassed||row.quizPassed ? {quizPassed:true} : {})};
 }
 function prepareImport(data,courses,current,archived=[]){
  if(!data||data.format!=='blueprintlab-backup'||data.version!==1)throw Error('文件不是有效的 Blueprint Lab 备份。');

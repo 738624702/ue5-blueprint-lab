@@ -67,8 +67,21 @@ test('merged notes limit rejects overflow instead of truncating',()=>{
 test('all three entry points request updated shared scripts before app',()=>{
  for(const file of ['index.html','courses.html','lesson.html']){
   const s=fs.readFileSync(path.join(root,file),'utf8');
-  for(const name of ['backup.js','app.js','season-project.js'])assert.match(s,new RegExp(name.replace('.','\\.')+'\\?v=3\\.[12]\\.[01]'),file+' '+name);
+  const release=JSON.parse(fs.readFileSync(path.join(root,'release.json'),'utf8')).release;
+  for(const name of ['backup.js','app.js','season-project.js'])assert.ok(s.includes(name+'?v='+release),file+' '+name);
   assert.ok(s.indexOf('backup.js')<s.indexOf('app.js'));
  }
 });
 
+
+test('quiz completion is optional and survives a backward-compatible merge',()=>{
+ const w=api(),cs=w.BLUEPRINT_COURSES,c=cs[0],old=backup([row(c)]);
+ const pass={...row(c),quizPassed:true};
+ const r=w.BlueprintBackup.prepareImport(backup([pass]),cs,empty);
+ assert.equal(r.updates[0].quizPassed,true);
+ const retained=w.BlueprintBackup.prepareImport(old,cs,target=>({...empty(target),quizPassed:true}));
+ assert.equal(retained.updates[0].quizPassed,true);
+ assert.throws(()=>w.BlueprintBackup.prepareImport(backup([{...row(c),quizPassed:'true'}]),cs,empty));
+ assert.equal(w.BlueprintBackup.prepareExport(cs,target=>({...empty(target),quizPassed:target.id===c.id})).lessons[0].quizPassed,true);
+ assert.ok(!('quizPassed' in w.BlueprintBackup.prepareExport(cs,empty).lessons[0]));
+});
