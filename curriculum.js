@@ -86,5 +86,19 @@
     return matches.sort((a,b) => a.rank - b.rank).slice(0,12);
   }
 
-  window.BlueprintCurriculum = {stages, search, extensions};
+
+  const cardTags = {
+    'first-blueprint':['Event BeginPlay','Print String','Get Player Character'],
+    'character-move':['Add Movement Input','IA_Move','Get Control Rotation'],
+    'camera-follow':['Spring Arm','Target Arm Length'],
+    'character-jump':['Jump','Stop Jumping','Is Falling'],
+    'character-sprint':['IA_Sprint','Set Max Walk Speed'],
+    'health-variables':['Clamp','Event AnyDamage','Apply Damage'],
+    'door-interaction':['Is Valid','Branch','Timeline'],
+    'health-ui':['Widget','Set Percent','UpdateHP'],
+    'season-challenge-ui':['CommitStage','ApplyStage','ListView'],
+  };
+  const tagsFor = course => course.tags || cardTags[course.id] || [];
+
+  window.BlueprintCurriculum = {stages, search, extensions, tagsFor};
 })();

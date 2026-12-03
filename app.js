@@ -15,7 +15,23 @@ function completed(c){const a=read(key(c.id),[]);return c.steps.map((_,i)=>Array
 const count=c=>completed(c).filter(Boolean).length;
 const courseDone=c=>quizPassed(c)||count(c)===c.steps.length;
 const total=()=>courses.reduce((n,c)=>n+count(c),0);
-const card=c=>`<a class="course-card" href="lesson.html?id=${c.id}"><div class="course-identity"><span class="card-meta">${esc(c.module)} · ${esc(c.level)}</span><h3>${esc(c.title)}</h3><p>${esc(c.description)}</p></div><span class="course-state">${count(c)?`${count(c)} / ${c.steps.length} 步已确认`:`约 ${c.minutes} 分钟`}${courseDone(c)?' · 已完成':''}</span><span class="course-arrow" aria-hidden="true">→</span></a>`;
+function card(course) {
+ const finished = count(course);
+ const steps = course.steps.length;
+ const lessonLink = 'lesson.html?id=' + encodeURIComponent(course.id);
+ const tags = window.BlueprintCurriculum.tagsFor(course);
+ const tagList = tags.map(tag => '<li><a data-node-tag="' + esc(tag) + '" href="courses.html?q=' +
+   encodeURIComponent(tag) + '">' + esc(tag) + '</a></li>').join('');
+ const progress = finished ? '<progress class="course-progress" max="' + steps + '" value="' + finished +
+   '" aria-label="' + esc(course.title) + ' UE5 实操进度"></progress>' : '';
+ return '<article class="course-card"><div class="course-identity"><span class="card-meta">' +
+   esc(course.module) + ' · ' + esc(course.level) + '</span><h3><a class="course-card-link" href="' +
+   lessonLink + '">' + esc(course.title) + '</a></h3><p>' + esc(course.description) + '</p></div>' +
+   '<span class="course-state">' + (finished ? finished + ' / ' + steps + ' 步已确认' : '约 ' + course.minutes + ' 分钟') +
+   (courseDone(course) ? ' · 已完成' : '') + '</span><span class="course-arrow" aria-hidden="true">→</span>' +
+   (tagList ? '<ul class="course-tags" aria-label="核心节点">' + tagList + '</ul>' : '') +
+   progress + '</article>';
+}
 function renderHome(){
  const recent = courses.find(course => course.id === read('blueprintlab:last-course:v1',''));
  const practiced = courses.find(course => count(course) > 0 || read('blueprintlab:view:v1:' + course.id, 0) > 0 || Boolean(read('blueprintlab:notes:v1:' + course.id, '')));
@@ -81,7 +97,7 @@ if (page === 'courses') {
    stageTopics.textContent = stage?.topics?.map(topic => topic.title + (topic.status === 'planned' ? '（规划中）' : '（可练习）')).join(' · ') || '';
    const matches = courses.filter(course => (active === '全部' || course.module === active) &&
      (!stage || stage.courses.includes(course.id)) &&
-     [course.title,course.module,course.description,course.concept,...course.nodes.map(node => node.label)].join(' ').toLowerCase().includes(q));
+     [course.title,course.module,course.description,course.concept,...course.nodes.map(node => node.label),...window.BlueprintCurriculum.tagsFor(course)].join(' ').toLowerCase().includes(q));
    $('#course-results').innerHTML = matches.length ? matches.map(card).join('') :
      '<div class="empty-state">没有匹配的课程。试试调整阶段、分类或关键词。</div>';
    $('#course-count').textContent = '找到 ' + matches.length + ' 节课程 · 当前分类：' + active;

@@ -30,15 +30,21 @@
         esc(item.course.title) + ' · 第 ' + item.step + ' 步</small></a></li>';
     }).join('');
   }
-  function open() {
+  function open(query = '', anchor = document.activeElement) {
     if (dialog.open || document.querySelector('#backup-dialog')?.open) return;
-    previousFocus = document.activeElement;
-    field.value = '';
+    previousFocus = anchor;
+    field.value = query;
     draw();
     dialog.showModal();
     field.focus();
   }
-  trigger.addEventListener('click', open);
+  trigger.addEventListener('click', () => open());
+  document.addEventListener('click', event => {
+    const tag = event.target.closest('[data-node-tag]');
+    if (!tag || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    open(tag.dataset.nodeTag,tag);
+  });
   dialog.querySelector('[data-command-close]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => previousFocus?.focus());
   field.addEventListener('input', draw);
