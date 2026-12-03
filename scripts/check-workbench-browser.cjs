@@ -81,7 +81,7 @@ const server=http.createServer((req,res)=>{
   await imported.goto(base+'/lesson.html?id=door-interaction&step=5');
   await imported.click('[data-open-backup]');
   await imported.setInputFiles('#import-progress',{name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
-  await imported.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 22'));
+  await imported.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 30'));
   assert.match(await imported.locator('#lesson-completion-status').textContent(),/已完成/);
   assert.equal(await imported.isChecked('#active-step-complete'),false);
   await fresh.close();
@@ -239,8 +239,8 @@ const server=http.createServer((req,res)=>{
   assert.equal(await routes.locator('[data-roadmap-track]').count(),5);
   assert.equal(await routes.locator('.roadmap-slot').count(),20);
   assert.equal(await routes.locator('.roadmap-planned a').count(),0);
-  assert.equal(await routes.locator('.roadmap-planned').count(),8);
-  assert.match(await routes.locator('#course-count').textContent(),/显示 20 节课程 · 12 课可学习/);
+  assert.equal(await routes.locator('.roadmap-planned').count(),0);
+  assert.match(await routes.locator('#course-count').textContent(),/显示 20 节课程 · 20 课可学习/);
   assert.deepEqual(await routes.locator('#course-filters button').allTextContents(),[
    '全部','通用基石','第三人称动作','第一人称射击','平台跳跃','俯视角与重构',
   ]);
@@ -299,9 +299,11 @@ const server=http.createServer((req,res)=>{
   assert.match(await routes.locator('#lesson-completion-status').textContent(),/已完成/);
   await Promise.all([routes.waitForURL(/courses\.html\?track=foundations$/),routes.locator('#completion a').tap()]);
   assert.deepEqual(await progress.evaluate(p=>[p.value,p.max]),[1,4]);
-  for(const [track, ids] of [
-   ['third-person',['movement','puzzles','combat','hud-results']],
-   ['first-person',['weapon','trace','ammo-ai','waves-hud']],
+  for(const [track, ids, answer] of [
+   ['third-person',['movement','puzzles','combat','hud-results'],0],
+   ['first-person',['weapon','trace','ammo-ai','waves-hud'],1],
+   ['platformer',['jump-feel','hazards','checkpoint','time-trial'],0],
+   ['top-down',['aim-skills','item-data','large-ui','package'],1],
   ]){
    await routes.goto(base+'/courses.html?track='+track);
    assert.equal(await routes.locator('[data-roadmap-track] .course-card').count(),4);
@@ -324,7 +326,7 @@ const server=http.createServer((req,res)=>{
     assert.ok(await routes.locator('#lesson-quiz .quiz-option').count()===3);
     assert.ok(await routes.evaluate(()=>document.documentElement.scrollWidth===390));
    }
-   await routes.locator('#lesson-quiz [data-answer="'+(track==='third-person'?0:1)+'"]').tap();
+   await routes.locator('#lesson-quiz [data-answer="'+answer+'"]').tap();
    assert.match(await routes.locator('#lesson-completion-status').textContent(),/已完成/);
    await Promise.all([routes.waitForURL('**/courses.html?track='+track),routes.locator('#completion a').tap()]);
    assert.deepEqual(await bar.evaluate(p=>[p.value,p.max]),[1,4]);
@@ -332,7 +334,7 @@ const server=http.createServer((req,res)=>{
   await roadmap.close();
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress, bridge navigation and 46 archive steps, five roadmap filters, 48 roadmap steps, source links and compatible progress.');
+  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress, bridge navigation and 46 archive steps, five roadmap filters, 80 roadmap steps, source links and compatible progress.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
 

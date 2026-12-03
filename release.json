@@ -1,6 +1,6 @@
 {
   "site": "blueprint-lab",
-  "release": "4.0.0-alpha.2",
+  "release": "4.0.0",
   "source_repository": "https://github.com/738624702/ue5-blueprint-lab",
   "default_branch": "main",
   "backup_format": 1,
@@ -17,6 +17,8 @@
     "detailed-lessons-06-10",
     "five-game-roadmaps",
     "official-foundations-part-one",
-    "official-third-person-and-first-person-lessons"
+    "official-third-person-and-first-person-lessons",
+    "official-platformer-and-top-down-lessons",
+    "full-curriculum-backup-capacity"
   ]
 }
