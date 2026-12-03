@@ -57,7 +57,7 @@
     return {
       label:'Print String 调试节点',
       instructions:'在对应蓝图的 Event Graph 或函数图粘贴，把它插入要检查的白色执行线。',
-      nodes:[print(debugText.get(id) || 'Hello Blueprint!')], links:[],
+      nodes:[print(debugText.get(id) || 'Hello UE5')], links:[],
     };
   }
 

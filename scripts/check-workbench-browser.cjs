@@ -164,6 +164,8 @@ const server=http.createServer((req,res)=>{
     await Promise.all([list.waitForURL(/id=blueprint-communication$/),list.locator('#completion a').tap()]);
     await list.waitForSelector('[data-step-nav="3"]');
     assert.equal(await list.locator('[data-step-nav]').count(),4);
+    assert.match(await list.locator('#lesson-graph').innerText(),/Cast To BP_Door/);
+    await list.locator('[data-step-nav="1"]').tap();
     assert.match(await list.locator('#lesson-graph').innerText(),/Interact \(Message\)/);
     await list.locator('[data-step-nav="3"]').tap();
     await list.locator('#lesson-quiz [data-answer="1"]').tap();
@@ -172,9 +174,65 @@ const server=http.createServer((req,res)=>{
    }
    await catalog.close();
   }
+  await page.setViewportSize({width:390,height:844});
+  const expanded = [
+   ['first-blueprint',4],['character-move',4],['camera-follow',4],['character-jump',4],['character-sprint',5],
+   ['health-variables',4],['door-interaction',5],['health-ui',4],['blueprint-communication',4],['season-challenge-ui',8],
+  ];
+  for (const [id, count] of expanded) {
+   await page.goto(base+'/lesson.html?id='+id+'&step=1');
+   const graph=page.locator('#lesson-graph');
+   assert.equal(await page.locator('[data-step-nav]').count(),count);
+   for (let index=0; index<count; index++) {
+    assert.equal(await graph.locator('#step-scenario').count(),1);
+    assert.match(await page.locator('#active-step-principle').textContent(),/原理/);
+    assert.match(await page.locator('#active-step-help').textContent(),/避坑/);
+    await graph.locator('[data-graph-next]').click();
+    assert.ok(await graph.locator('.node-selected').count());
+    await page.locator('#tab-pins').click();
+    assert.match(await page.locator('#panel-pins').innerText(),/英文搜索词/);
+    await page.locator('#tab-graph').click();
+    if (index<count-1) await page.click('#next-step');
+   }
+   assert.ok(await page.locator('#lesson-quiz .quiz-option').count()>=2);
+   if (id==='season-challenge-ui') {
+    assert.match(await page.locator('#season-micro').innerText(),/SHA256SUMS/);
+    await page.locator('#tab-pins').click();
+    assert.equal(await page.locator('#panel-pins .season-pin-card').count(),
+      await page.evaluate(()=>Object.keys(window.SEASON_PROJECT.nodeSpecs).length));
+    assert.match(await page.locator('#panel-pins .season-pin-card').first().textContent(),/On Mouse Enter/);
+    assert.match(await page.locator('[data-step-pin-panel]').innerText(),/Is Valid Index/);
+    await page.locator('#tab-media').click();
+    assert.ok(await page.locator('#panel-media .season-gallery-image img').isVisible());
+    await page.locator('#tab-graph').click();
+    await page.locator('[data-season-delta="1"]').click();
+    assert.equal(await page.locator('.season-paging').getAttribute('data-season-index'),'1');
+    assert.ok(await page.locator('a[download][href$="SeasonChallenge_UI_UE584.zip"]').count());
+   }
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  }
+  await page.goto(base+'/lesson.html?id=character-sprint&step=4');
+  const sprint=page.locator('#lesson-graph');
+  await sprint.locator('#step-scenario').selectOption({label:'空中按 Shift'});
+  for (let frame=0; frame<10; frame++) {
+   await sprint.locator('[data-graph-next]').click();
+   if ((await sprint.locator('output').textContent())==='保持当前速度上限') break;
+  }
+  assert.equal(await sprint.locator('output').textContent(),'保持当前速度上限');
+  await page.goto(base+'/lesson.html?id=first-blueprint&step=3');
+  const intro=page.locator('#lesson-graph');
+  await intro.locator('[data-graph-play]').click();
+  await page.waitForFunction(()=>document.querySelector('#lesson-graph output').textContent==='Hello UE5');
+  await page.waitForFunction(()=>document.querySelector('#lesson-graph [data-node-id="delay"]').classList.contains('node-selected'));
+  assert.equal(await intro.locator('output').textContent(),'Hello UE5');
+  await page.waitForFunction(()=>document.querySelector('#lesson-graph output').textContent==='Hello UE5 → 2秒后执行');
+  await page.click('#next-step');
+  await page.locator('#lesson-quiz [data-answer="1"]').click();
+  assert.match(await page.locator('#lesson-completion-status').textContent(),/已完成/);
+  assert.equal(await page.isChecked('#active-step-complete'),false);
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress and bridge navigation.');
+  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress, bridge navigation and all 46 detailed steps.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
 

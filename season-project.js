@@ -17,9 +17,8 @@ if(document.body.dataset.page==='home')document.querySelector('#learning-return'
 if(window.BlueprintLesson?.lesson.id===id){
  document.querySelector('.lesson-head').insertAdjacentHTML('afterend',overview());
  document.getElementById('active-step-help').insertAdjacentHTML('afterend','<div class="season-micro" id="season-micro"></div>');renderChapter();
- const original=window.BlueprintLesson.showStep;window.BlueprintLesson.showStep=(...args)=>{original(...args);renderChapter()};
- document.addEventListener('click',event=>{if(event.target.closest('[data-step-nav],#previous-step,#next-step'))renderChapter()});
- const pins=document.getElementById('panel-pins');pins.innerHTML='<div class="material-content season-project"><h2>工程节点与函数对照</h2><p>以下连接对应本课工程。自定义函数应在对应 WBP 中查找，示意不能复制粘贴成蓝图。</p>'+Object.values(data.nodeSpecs).map(n=>'<details class="season-pin-card"><summary>'+esc(n.en)+'</summary><p>'+esc(n.role)+'</p><dl><dt>输入</dt><dd>'+esc(n.input)+'</dd><dt>输出</dt><dd>'+esc(n.output)+'</dd><dt>连接</dt><dd>'+esc(n.wire)+'</dd></dl></details>').join('')+'</div>';
+ window.addEventListener('blueprint:step',renderChapter);
+ const pins=document.getElementById('panel-pins');pins.insertAdjacentHTML('beforeend','<div class="material-content season-project"><h2>工程节点与函数对照</h2><p>以下连接对应本课工程。自定义函数应在对应 WBP 中查找，示意不能复制粘贴成蓝图。</p>'+Object.values(data.nodeSpecs).map(n=>'<details class="season-pin-card"><summary>'+esc(n.en)+'</summary><p>'+esc(n.role)+'</p><dl><dt>输入</dt><dd>'+esc(n.input)+'</dd><dt>输出</dt><dd>'+esc(n.output)+'</dd><dt>连接</dt><dd>'+esc(n.wire)+'</dd></dl></details>').join('')+'</div>');
  document.getElementById('tab-media').textContent='实际运行截图';document.getElementById('panel-media').innerHTML='<div class="material-content season-project"><h2>实际 UE 独立运行截图</h2><p>本课包含真实工程截图，与其他课程的待制作素材区分。</p>'+gallery()+'</div>';
  document.getElementById('panel-paper').innerHTML='<div class="material-content"><h2>迁移到其他 UI 项目</h2><p>复用交互状态、统一阶段提交和虚拟列表刷新；真实后端应权威确认进度与领取。触控、手柄和更多比例需要另做实机验收。</p></div>';document.getElementById('tab-paper').textContent='项目迁移';
 }
