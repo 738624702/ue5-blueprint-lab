@@ -1,0 +1,88 @@
+/* Learning canvas: semantic colors are limited to node headers and connections. */
+.home-live { margin: 14px 0 26px; padding: 18px; }
+.home-live + .home-continue { margin-top: 0; }
+.recommended-lesson { border-left: 3px solid #7dcfa0; }
+.graph-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; }
+.graph-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend-exec, .pin-exec { color: #f1f4f5; }
+.legend-data, .pin-data, .pin-array { color: #75d69d; }
+.graph-orientation { display: none; margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.graph-scroll, .home-live .graph-scroll {
+  max-height: none;
+  overflow: auto;
+  background-color: #111213;
+  background-image: radial-gradient(#373b3c 1px, transparent 1px);
+  background-size: 18px 18px;
+  overscroll-behavior-inline: contain;
+}
+.graph-scroll:focus-visible { outline: 2px solid #a5dfbd; outline-offset: 2px; }
+.graph-scroll .node-stage, .home-live .graph-scroll .node-stage {
+  display: block;
+  position: relative;
+  width: var(--graph-width);
+  height: var(--graph-height);
+  margin: 0 auto;
+  zoom: 1;
+}
+.graph-scroll .graph-wires { display: block; }
+.graph-scroll .graph-node {
+  position: absolute;
+  display: block;
+  width: 214px;
+  min-height: 99px;
+  padding: 0 0 8px;
+  border: 1px solid #52585a;
+  border-radius: 7px;
+  background: #232527;
+  overflow: hidden;
+}
+.graph-scroll .graph-node:hover, .graph-scroll .node-selected { border-color: #eef5f2; }
+.graph-scroll .node-selected { outline: 1px solid #eef5f2; }
+.node-heading { display: grid; align-content: center; height: 54px; padding: 4px 9px; background: #41494f; }
+.node-heading .node-type { color: #f1f4f5; font-size: 12px; line-height: 1.2; }
+.node-heading strong { display: block; color: white; font-size: 14px; line-height: 1.18; }
+.tone-event .node-heading { background: #843b48; }
+.tone-call .node-heading { background: #2d5485; }
+.tone-pure .node-heading { background: #255b43; }
+.tone-control .node-heading { background: #495057; }
+.node-pin-rows { display: flex; justify-content: space-between; gap: 4px; padding: 2px 5px 0; }
+.node-pins { display: flex; min-width: 0; flex-direction: column; }
+.node-pins-out { margin-left: auto; }
+.node-pin { display: flex; gap: 4px; height: 22px; align-items: center; color: #eef2f1; font-size: 11px; white-space: nowrap; }
+.node-pins-in .node-pin { flex-direction: row-reverse; justify-content: flex-end; }
+.node-pins-out .node-pin { justify-content: flex-end; }
+.pin-icon { inline-size: 14px; block-size: 14px; flex: none; }
+.pin-relation, .pin-result { color: #a6adb0; }
+.graph-wires .wire-exec path { stroke: #f1f4f5; }
+.graph-wires .wire-data path { stroke: #75d69d; }
+.graph-wires .wire-relation path, .graph-wires .wire-result path { stroke: #9aa2a7; }
+.graph-wires .wire-group > path:first-child { opacity: .65; }
+.graph-wires .wire-active > path:first-child { opacity: 1; stroke-width: 3; }
+.graph-wires .wire-pulse { visibility: hidden; opacity: 0; stroke-width: 4; stroke-dasharray: .16 .84; }
+.graph-wires .is-pulsing .wire-pulse { visibility: visible; animation: blueprint-pulse 780ms ease-out; }
+.graph-wires .is-reverse .wire-pulse { animation-direction: reverse; }
+@keyframes blueprint-pulse {
+  from { opacity: 1; stroke-dashoffset: 1; }
+  80% { opacity: 1; }
+  to { opacity: 0; stroke-dashoffset: 0; }
+}
+.node-inspector { display: flex; justify-content: space-between; align-items: start; gap: 16px; min-height: 60px; padding-top: 9px; }
+.graph-output { flex: none; }
+.graph-output span, .graph-output output { display: block; }
+.graph-output span { color: var(--muted); font-size: 12px; }
+.graph-output output { font-size: 13px; color: #9ce3b5; overflow-wrap: anywhere; }
+.graph-actions [data-graph-play] { background: #ecf4ee; color: #111713; border-color: #ecf4ee; }
+.graph-actions [data-graph-play]:hover { background: #cce4d4; }
+@media(max-width:600px) {
+  .home-live { padding: 14px; }
+  .graph-orientation { display: block; }
+  .graph-scroll .node-stage, .home-live .graph-scroll .node-stage { margin: 0; }
+  .graph-toolbar { align-items: start; gap: 8px; }
+  .node-inspector { flex-wrap: wrap; gap: 6px; }
+  .graph-output { width: 100%; }
+  .graph-output span, .graph-output output { display: inline; }
+  .graph-output output { margin-left: 8px; }
+}
+@media(prefers-reduced-motion: reduce) {
+  .graph-wires .is-pulsing .wire-pulse { animation: none; }
+}

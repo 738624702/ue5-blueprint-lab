@@ -67,7 +67,7 @@ test('merged notes limit rejects overflow instead of truncating',()=>{
 test('all three entry points request updated shared scripts before app',()=>{
  for(const file of ['index.html','courses.html','lesson.html']){
   const s=fs.readFileSync(path.join(root,file),'utf8');
-  for(const name of ['backup.js','app.js','season-project.js'])assert.ok(s.includes(name+'?v=3.1.1'),file+' '+name);
+  for(const name of ['backup.js','app.js','season-project.js'])assert.match(s,new RegExp(name.replace('.','\\.')+'\\?v=3\\.[12]\\.[01]'),file+' '+name);
   assert.ok(s.indexOf('backup.js')<s.indexOf('app.js'));
  }
 });

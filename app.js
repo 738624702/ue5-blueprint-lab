@@ -14,10 +14,28 @@ const count=c=>completed(c).filter(Boolean).length;
 const total=()=>courses.reduce((n,c)=>n+count(c),0);
 const card=c=>`<a class="course-card" href="lesson.html?id=${c.id}"><div class="course-identity"><span class="card-meta">${esc(c.module)} · ${esc(c.level)}</span><h3>${esc(c.title)}</h3><p>${esc(c.description)}</p></div><span class="course-state">${count(c)?`${count(c)} / ${c.steps.length} 步已确认`:`约 ${c.minutes} 分钟`}</span><span class="course-arrow" aria-hidden="true">→</span></a>`;
 function renderHome(){
-$('#home-courses').innerHTML=courses.map(card).join('');
-const recent=read('blueprintlab:last-course:v1','');
-const c=courses.find(c=>c.id===recent&&count(c)<c.steps.length)||courses.find(c=>count(c)>0&&count(c)<c.steps.length)||courses.find(c=>count(c)<c.steps.length)||courses[0];
-$('#learning-return').innerHTML=`<section class="focus-lesson"><div class="focus-context"><span>${(total()||recent)?'继续上次的练习':'从第一条执行线开始'}</span><span>约 ${c.minutes} 分钟</span></div><h2>${esc(c.title)}</h2><p>${esc(c.outcome)}</p><div class="focus-bottom"><span>${count(c)} / ${c.steps.length} 步已确认</span><a class="btn btn-primary" href="lesson.html?id=${c.id}">${(total()||recent)?'继续学习':'开始学习'} →</a></div></section><section class="practice-record"><h2>我的学习记录</h2><div class="record-value">${total()}<small> / ${totalSteps} 个步骤已在 UE 中确认</small></div><progress value="${total()}" max="${totalSteps}" aria-label="已确认操作步骤"></progress><p>${courses.filter(c=>count(c)===c.steps.length).length} / ${courses.length} 节课程已完成。<br>在编辑器中做成功，再确认完成。</p><button class="text-button" type="button" data-open-backup>导出或恢复记录 →</button></section>`;
+ const recent = courses.find(course => course.id === read('blueprintlab:last-course:v1',''));
+ const practiced = courses.find(course => count(course) > 0 || read('blueprintlab:view:v1:' + course.id, 0) > 0 || Boolean(read('blueprintlab:notes:v1:' + course.id, '')));
+ const c = recent || practiced || courses[0];
+ const returning = Boolean(recent || practiced);
+ const saved = read('blueprintlab:view:v1:' + c.id, 0);
+ const index = Number.isInteger(saved) ? Math.max(0, Math.min(c.steps.length - 1, saved)) : 0;
+ const link = 'lesson.html?id=' + encodeURIComponent(c.id) + (returning ? '&step=' + (index + 1) : '');
+ $('#home-courses').innerHTML = courses.map(card).join('');
+ $('#learning-return').innerHTML =
+   '<section class="focus-lesson ' + (returning ? '' : 'recommended-lesson') + '">' +
+   '<div class="focus-context"><span>' + (returning ? '继续学习' : '推荐起点 · 第 1 课') +
+   '</span><span>约 ' + c.minutes + ' 分钟</span></div><h2>' +
+   (returning ? esc(c.title) : '从一条执行线开始') + '</h2><p>' +
+   (returning ? '第 ' + (index + 1) + ' 步 · ' + esc(c.steps[index].title) : esc(c.outcome)) +
+   '</p><div class="focus-bottom"><span>' + count(c) + ' / ' + c.steps.length +
+   ' 步已确认</span><a class="btn btn-primary" href="' + link + '">' +
+   (returning ? '回到上次步骤' : '开始学习') + ' →</a></div></section>' +
+   '<section class="practice-record"><h2>我的学习记录</h2><div class="record-value">' + total() +
+   '<small> / ' + totalSteps + ' 个步骤已在 UE 中确认</small></div><progress value="' + total() +
+   '" max="' + totalSteps + '" aria-label="已确认操作步骤"></progress><p>' +
+   courses.filter(course => count(course) === course.steps.length).length + ' / ' + courses.length +
+   ' 节课程已完成。</p><button class="text-button" type="button" data-open-backup>导出或恢复记录 →</button></section>';
 }
 if(page==='home')renderHome();
 if(page==='courses'){
@@ -40,10 +58,11 @@ $('#lesson-content').innerHTML=`<div class="crumbs"><a href="courses.html">全�
 function redraw(){
 $('#lesson-sidebar').innerHTML=courses.map(c=>`<a class="sidebar-link ${c.id===lesson.id?'active':''}" ${c.id===lesson.id?'aria-current="page"':''} href="lesson.html?id=${c.id}"><small>${esc(c.module)} · ${count(c)} / ${c.steps.length} 步</small>${esc(c.title)}</a>`).join('');$('#step-progress').textContent=`已确认 ${count(lesson)} / ${lesson.steps.length}`;$('#total-progress-label').textContent=`学习进度：${total()} / ${totalSteps} 步`;$('#total-progress-fill').style.width=`${total()/totalSteps*100}%`;$('#completion').classList.toggle('done',count(lesson)===lesson.steps.length);document.querySelectorAll('[data-step-nav]').forEach(b=>{const i=Number(b.dataset.stepNav);b.classList.toggle('step-done',completed(lesson)[i]);b.classList.toggle('step-current',i===stepIndex);if(i===stepIndex)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
 }
-function showStep(index,focus=false,persist=true){stepIndex=Math.max(0,Math.min(lesson.steps.length-1,index));const s=lesson.steps[stepIndex];$('#step-counter').textContent=`第 ${stepIndex+1} 步 / 共 ${lesson.steps.length} 步`;$('#active-step-title').textContent=s.title;$('#active-step-body').textContent=s.body;$('#active-step-help').textContent=s.help;$('#active-step-complete').checked=completed(lesson)[stepIndex];$('#previous-step').disabled=stepIndex===0;$('#next-step').disabled=stepIndex===lesson.steps.length-1;if(persist){write('blueprintlab:view:v1:'+lesson.id,stepIndex);const u=new URL(location.href);u.searchParams.set('id',lesson.id);u.searchParams.set('step',stepIndex+1);history.replaceState({},'',u.pathname+u.search)}redraw();if(focus)$('#active-step-title').focus({preventScroll:true})}
+function showStep(index,focus=false,persist=true){stepIndex=Math.max(0,Math.min(lesson.steps.length-1,index));const s=lesson.steps[stepIndex];$('#step-counter').textContent=`第 ${stepIndex+1} 步 / 共 ${lesson.steps.length} 步`;$('#active-step-title').textContent=s.title;$('#active-step-body').textContent=s.body;$('#active-step-help').textContent=s.help;$('#active-step-complete').checked=completed(lesson)[stepIndex];$('#previous-step').disabled=stepIndex===0;$('#next-step').disabled=stepIndex===lesson.steps.length-1;if(persist){write('blueprintlab:view:v1:'+lesson.id,stepIndex);const u=new URL(location.href);u.searchParams.set('id',lesson.id);u.searchParams.set('step',stepIndex+1);history.replaceState({},'',u.pathname+u.search)}redraw();window.dispatchEvent(new CustomEvent('blueprint:step',{detail:{index:stepIndex}}));if(focus)$('#active-step-title').focus({preventScroll:true})}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-step-nav]');if(b)showStep(Number(b.dataset.stepNav),true)});$('#previous-step').addEventListener('click',()=>showStep(stepIndex-1,true));$('#next-step').addEventListener('click',()=>showStep(stepIndex+1,true));$('#active-step-complete').addEventListener('change',e=>{const a=completed(lesson);a[stepIndex]=e.target.checked;write(key(lesson.id),a);redraw()});
 const notes=$('#lesson-notes');notes.value=read('blueprintlab:notes:v1:'+lesson.id,'');notes.addEventListener('input',()=>{$('#notes-status').textContent=write('blueprintlab:notes:v1:'+lesson.id,notes.value)?'已保存到当前浏览器':'未能保存，请导出备份'});
 const media=matchMedia('(min-width:961px)');$('.curriculum').open=media.matches;media.addEventListener('change',e=>{$('.curriculum').open=e.matches});showStep(stepIndex,false,false);
+write('blueprintlab:view:v1:'+lesson.id,stepIndex);
 window.BlueprintLesson={lesson,material,showStep,getStepIndex:()=>stepIndex};
 }
 const dialog=$('#backup-dialog'),feedback=$('#backup-feedback');

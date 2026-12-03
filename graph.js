@@ -15,27 +15,254 @@ const models={
 'health-ui':{nodes:[node('create','Create / 保存 HUDRef','初始化','角色创建 WBP_HUD，保存返回值、Add to Viewport，并首次调用 UpdateHP。',20,20),node('health','Set CurrentHealth','角色写入','先完成生命状态写入，再触发 UI 更新，不使用每帧属性绑定。',20,230),node('update','UpdateHP','主动传值','HUDRef 有效时，传入 CurrentHealth 与 MaxHealth。Widget 不反向读取角色。',330,130),node('ratio','Max>0 → Current / Max','纯数据 + 分支','MaxHealth>0 才计算比例并 Clamp 到 0～1；否则直接显示 0。',640,130),node('percent','Set Percent','控件调用','Target=HPBar，In Percent 是 0～1。75/100=0.75，而不是 75。',640,320)],edges:[edge('create','update','exec','首刷'),edge('health','update','exec','变化后刷新'),edge('update','ratio','data','两个 Float'),edge('ratio','percent','data','安全比例')]}
 };
 Object.assign(models,window.BLUEPRINT_GRAPH_MODELS||{});
+
+const STARTER_ID = 'blueprint-starter';
+models[STARTER_ID] = {
+  nodes: [
+    node('begin', 'Event BeginPlay', '事件', '关卡运行时，事件发送一次执行信号。', 24, 18),
+    node('print', 'Print String', '函数', '收到执行信号后读取 In String，并把文字写到屏幕。', 600, 18),
+    node('character', 'Get Player Character', '纯函数', 'Player Index = 0，用于找到本地第一个玩家控制的角色。', 24, 154),
+    node('name', 'Get Display Name', '纯函数', '读取对象的显示名，并把 String 交给 Print String。', 312, 154),
+  ],
+  edges: [
+    { ...edge('begin', 'print', 'exec', '执行'), fromPin: 'Then', toPin: 'Exec' },
+    { ...edge('character', 'name', 'data', '角色引用'), fromPin: 'Return Value', toPin: 'Object' },
+    { ...edge('name', 'print', 'data', '角色名称'), fromPin: 'Return Value', toPin: 'In String' },
+  ],
+  trace() {
+    return [
+      { node: 'begin', title: '开始运行', detail: 'BeginPlay 发出执行信号。' },
+      { node: 'print', pulse: [0], title: '执行抵达 Print String', detail: '输出前，Print String 需要读取 In String。' },
+      { node: 'character', pulse: [1], title: '读取角色引用', detail: 'Player Index = 0，返回示例角色的引用。' },
+      { node: 'name', pulse: [2], title: '传递字符串', detail: '角色引用转换为显示名，送到 In String。' },
+      { node: 'print', title: '屏幕输出', detail: 'Print String 收到文字并写到屏幕。', output: 'BP_ThirdPersonCharacter' },
+    ];
+  },
+};
+
+const lessonNodes = {
+  'first-blueprint': ['event', 'event', 'print', 'result'],
+  'character-move': ['input', 'input', 'yaw', 'move'],
+  'camera-follow': ['arm', 'arm', 'rotation', 'camera'],
+  'character-jump': ['input', 'jump', 'stop', 'fall'],
+  'character-sprint': ['fast', 'component', 'input', 'fast', 'walk'],
+  'health-variables': ['set', 'event', 'clamp', 'set'],
+  'door-interaction': ['overlap', 'overlap', 'reference', 'input', 'open'],
+  'health-ui': ['create', 'create', 'ratio', 'update'],
+  'season-challenge-ui': ['request', 'request', 'reward', 'commit', 'conditions', 'leave', 'commit', 'conditions'],
+};
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let currentGraph;
-function mountGraph(root,id){
-if(currentGraph)currentGraph.stop();
-const model=models[id],width=930,height=Math.max(...model.nodes.map(n=>n.y))+160;
-let selected=-1,timer=null,playing=false;
-root.innerHTML=`<div class="graph-toolbar"><div class="diagram-label">节点职能示意 <span>非 UE5 截图</span></div><div class="graph-actions"><button type="button" data-graph-play aria-pressed="false">顺序讲解</button><button type="button" data-graph-next>下一节点</button><button type="button" data-graph-reset>重置</button></div></div><div class="graph-scroll"><div class="node-stage" style="--graph-width:${width}px;--graph-height:${height}px"><svg class="graph-wires" viewBox="0 0 ${width} ${height}" aria-hidden="true">${model.edges.map((e,i)=>{const a=model.nodes.find(n=>n.id===e.from),b=model.nodes.find(n=>n.id===e.to);const down=a.x===b.x;const sx=down?a.x+115:a.x+230,sy=down?a.y+100:a.y+50,tx=down?b.x+115:b.x,ty=down?b.y:b.y+50;const d=down?`M${sx},${sy} C${sx},${sy+40} ${tx},${ty-40} ${tx},${ty}`:`M${sx},${sy} C${sx+45},${sy} ${tx-45},${ty} ${tx},${ty}`;return`<g class="wire-group wire-${e.kind}" data-from="${e.from}" data-to="${e.to}"><path d="${d}"/><text x="${down?sx+10:(sx+tx)/2}" y="${down?(sy+ty)/2:(sy+ty)/2-9}" text-anchor="${down?'start':'middle'}">${esc(e.label)}</text></g>`}).join('')}</svg>${model.nodes.map((n,i)=>`<button type="button" class="graph-node" data-node="${i}" style="--node-x:${n.x}px;--node-y:${n.y}px" aria-pressed="false"><span class="node-type">${esc(n.type)}</span><strong>${esc(n.label)}</strong><span class="node-port"><i aria-hidden="true"></i>${n.type==='纯运算'||n.type==='纯数据'?'数据传递':'查看职责'}</span></button>`).join('')}</div></div><div class="node-inspector" role="status" aria-live="polite" aria-atomic="true"><strong data-node-title>点击一个节点</strong><p data-node-detail>白线表示执行，灰线表示数据或组件关系。顺序讲解按职责展开，不代表所有节点都沿白线依次运行。</p></div>`;
-const title=root.querySelector('[data-node-title]'),detail=root.querySelector('[data-node-detail]'),play=root.querySelector('[data-graph-play]');
-function stop(){clearTimeout(timer);timer=null;playing=false;play.textContent='顺序讲解';play.setAttribute('aria-pressed','false')}
-function select(index,message){selected=index;const n=model.nodes[index];root.querySelectorAll('[data-node]').forEach(b=>{const active=Number(b.dataset.node)===index;b.classList.toggle('node-selected',active);b.setAttribute('aria-pressed',String(active))});root.querySelectorAll('.wire-group').forEach(w=>w.classList.toggle('wire-active',n&&(w.dataset.from===n.id||w.dataset.to===n.id)));title.textContent=n?`${index+1} / ${model.nodes.length} · ${n.label}`:'点击一个节点';detail.textContent=message||(n?n.detail:'白线表示执行，灰线表示数据或组件关系。顺序讲解按职责展开，不代表所有节点都沿白线依次运行。')}
-function tick(){if(!playing)return;const next=selected+1;if(next>=model.nodes.length){stop();return}select(next);timer=setTimeout(tick,1250)}
-play.addEventListener('click',()=>{if(playing){stop();return}if(selected>=model.nodes.length-1)selected=-1;playing=true;play.textContent='暂停讲解';play.setAttribute('aria-pressed','true');tick()});
-root.querySelector('[data-graph-next]').addEventListener('click',()=>{stop();select((selected+1)%model.nodes.length)});root.querySelector('[data-graph-reset]').addEventListener('click',()=>{stop();select(-1)});
-root.addEventListener('click',e=>{const b=e.target.closest('[data-node]');if(b){stop();select(Number(b.dataset.node))}});
-currentGraph={stop,highlight:(nodeId,message)=>{stop();select(model.nodes.findIndex(n=>n.id===nodeId),message)}};
+
+function visualType(item) {
+  if (item.label.includes('Is Valid') || /判断|分支流程/.test(item.type)) return 'control';
+  if (/纯|对象引用|组件引用/.test(item.type)) return 'pure';
+  if (/事件|角色输入/.test(item.type)) return 'event';
+  if (/结果|状态观察/.test(item.type)) return 'control';
+  return 'call';
 }
-if(document.body.dataset.page==='home'){
-const select=document.querySelector('#preview-course');select.innerHTML=window.BLUEPRINT_COURSES.map(c=>`<option value="${c.id}">${esc(c.title)}</option>`).join('');select.addEventListener('change',()=>mountGraph(document.querySelector('#home-graph'),select.value));mountGraph(document.querySelector('#home-graph'),select.value);
+
+function pinIcon(kind) {
+  const path = kind === 'exec'
+    ? '<path d="M2.5 2.5 10 6.5 2.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.4"/>'
+    : kind === 'array'
+      ? Array.from({length: 9}, (_, i) => '<rect x="' + (2 + i % 3 * 3) + '" y="' + (2 + Math.floor(i / 3) * 3) + '" width="2" height="2" fill="currentColor"/>').join('')
+      : '<circle cx="6.5" cy="6.5" r="3.4" fill="currentColor"/>';
+  return '<svg class="pin-icon pin-' + kind + '" viewBox="0 0 13 13" aria-hidden="true">' + path + '</svg>';
+}
+
+function describePins(model) {
+  const slots = new Map(model.nodes.map(item => [item.id, { in: [], out: [] }]));
+  const endpoints = model.edges.map(wire => {
+    function assign(id, side, name) {
+      const pins = slots.get(id)[side];
+      const key = wire.kind + ':' + name;
+      const existing = pins.findIndex(pin => pin.key === key);
+      if (existing >= 0) return existing;
+      const kind = wire.kind === 'data' && (wire.pinType === 'array' || /Array|Objectives|数组/i.test(name)) ? 'array' : wire.kind;
+      pins.push({ key, kind, name });
+      return pins.length - 1;
+    }
+    return {
+      from: assign(wire.from, 'out', wire.fromPin || wire.label),
+      to: assign(wire.to, 'in', wire.toPin || wire.label),
+    };
+  });
+  return { slots, endpoints };
+}
+
+function renderGraph(model) {
+  const cardWidth = 214;
+  const pins = describePins(model);
+  const byId = new Map(model.nodes.map(item => [item.id, item]));
+  const width = Math.max(...model.nodes.map(item => item.x + cardWidth)) + 24;
+  const height = Math.max(...model.nodes.map(item => {
+    const ports = pins.slots.get(item.id);
+    return item.y + Math.max(99, 64 + 22 * Math.max(ports.in.length, ports.out.length));
+  })) + 18;
+  const wires = model.edges.map((wire, index) => {
+    const a = byId.get(wire.from);
+    const b = byId.get(wire.to);
+    const sx = a.x + cardWidth;
+    const sy = a.y + 68 + 22 * pins.endpoints[index].from;
+    const tx = b.x;
+    const ty = b.y + 68 + 22 * pins.endpoints[index].to;
+    const distance = Math.max(38, Math.min(150, Math.abs(tx - sx) * .44));
+    const d = tx > sx
+      ? 'M' + sx + ',' + sy + ' C' + (sx + distance) + ',' + sy + ' ' + (tx - distance) + ',' + ty + ' ' + tx + ',' + ty
+      : 'M' + sx + ',' + sy + ' C' + (sx + 44) + ',' + sy + ' ' + (sx + 44) + ',' + ((sy + ty) / 2) + ' ' + (sx + 18) + ',' + ((sy + ty) / 2) + ' L' + (tx - 18) + ',' + ((sy + ty) / 2) + ' C' + (tx - 44) + ',' + ((sy + ty) / 2) + ' ' + (tx - 44) + ',' + ty + ' ' + tx + ',' + ty;
+    return '<g class="wire-group wire-' + wire.kind + '" data-wire="' + index + '" data-from="' + wire.from + '" data-to="' + wire.to + '"><path d="' + d + '"/><path class="wire-pulse" pathLength="1" d="' + d + '"/></g>';
+  }).join('');
+  function pinColumn(items, side) {
+    return '<span class="node-pins node-pins-' + side + '">' + items.map(pin =>
+      '<span class="node-pin"><span>' + esc(pin.name) + '</span>' + pinIcon(pin.kind) + '</span>'
+    ).join('') + '</span>';
+  }
+  const cards = model.nodes.map((item, index) => {
+    const ports = pins.slots.get(item.id);
+    return '<button type="button" class="graph-node tone-' + visualType(item) + '" data-node="' + index +
+      '" data-node-id="' + item.id + '" style="--node-x:' + item.x + 'px;--node-y:' + item.y +
+      'px" aria-pressed="false"><span class="node-heading"><span class="node-type">' + esc(item.type) +
+      '</span><strong>' + esc(item.label) + '</strong></span><span class="node-pin-rows">' +
+      pinColumn(ports.in, 'in') + pinColumn(ports.out, 'out') + '</span></button>';
+  }).join('');
+  return '<div class="node-stage" style="--graph-width:' + width + 'px;--graph-height:' + height +
+    'px"><svg class="graph-wires" viewBox="0 0 ' + width + ' ' + height +
+    '" aria-hidden="true">' + wires + '</svg>' + cards + '</div>';
+}
+
+function mountGraph(root, id) {
+  if (currentGraph) currentGraph.destroy();
+  const model = models[id];
+  const simulation = typeof model.trace === 'function';
+  let frames = simulation ? model.trace() : [];
+  let cursor = -1;
+  let selected = -1;
+  let timer = null;
+  let playing = false;
+  const listeners = new AbortController();
+  const continuous = simulation ? '运行' : '顺序讲解';
+  const single = simulation ? '单步执行' : '下一节点';
+  root.setAttribute('data-ui', 'blueprint-graph');
+  root.innerHTML = '<div class="graph-toolbar"><div class="graph-legend">' +
+    '<span class="legend-exec">' + pinIcon('exec') + '执行线</span>' +
+    '<span class="legend-data">' + pinIcon('data') + '数据线</span></div>' +
+    '<div class="graph-actions"><button type="button" data-graph-play aria-pressed="false">' + continuous +
+    '</button><button type="button" data-graph-next>' + single +
+    '</button><button type="button" data-graph-reset>重置</button></div></div>' +
+    '<p class="graph-orientation">建议横屏查看。竖屏可左右滑动，跟随当前节点。</p>' +
+    '<div class="graph-scroll" tabindex="0" role="region" aria-label="蓝图节点画布，可横向滚动">' +
+    renderGraph(model) + '</div><div class="node-inspector" role="status" aria-live="polite" aria-atomic="true">' +
+    '<div><strong data-node-title>等待操作</strong><p data-node-detail></p></div>' +
+    (simulation ? '<div class="graph-output"><span>模拟输出</span><output data-graph-output>—</output></div>' : '') +
+    '</div>';
+  const scroll = root.querySelector('.graph-scroll');
+  const title = root.querySelector('[data-node-title]');
+  const detail = root.querySelector('[data-node-detail]');
+  const play = root.querySelector('[data-graph-play]');
+  const output = root.querySelector('[data-graph-output]');
+  const nodes = [...root.querySelectorAll('[data-node]')];
+  const wires = [...root.querySelectorAll('[data-wire]')];
+  function listen(element, event, callback) {
+    element.addEventListener(event, callback, {signal: listeners.signal});
+  }
+  function center(button, smooth = true) {
+    if (!button || scroll.scrollWidth <= scroll.clientWidth) return;
+    const rect = button.getBoundingClientRect();
+    const viewport = scroll.getBoundingClientRect();
+    const target = scroll.scrollLeft + rect.left - viewport.left + (rect.width - viewport.width) / 2;
+    scroll.scrollTo({left: Math.max(0, target), behavior: smooth && !reducedMotion.matches ? 'smooth' : 'instant'});
+  }
+  function clearTimer() {
+    clearTimeout(timer);
+    timer = null;
+    playing = false;
+    play.textContent = continuous;
+    play.setAttribute('aria-pressed', 'false');
+  }
+  function select(index, frame = {}, focusCanvas = true) {
+    selected = index;
+    const item = model.nodes[index];
+    nodes.forEach((button, i) => {
+      button.classList.toggle('node-selected', i === index);
+      button.setAttribute('aria-pressed', String(i === index));
+    });
+    wires.forEach((wire, i) => {
+      wire.classList.toggle('wire-active', frame.pulse ? frame.pulse.includes(i) :
+        Boolean(item && (wire.dataset.from === item.id || wire.dataset.to === item.id)));
+      wire.classList.remove('is-pulsing', 'is-reverse');
+    });
+    if (frame.pulse && !reducedMotion.matches) {
+      // Restart CSS animation on a wire used in consecutive frames.
+      scroll.getBoundingClientRect();
+      frame.pulse.forEach(i => wires[i]?.classList.add('is-pulsing'));
+    }
+    title.textContent = frame.title || item?.label || (simulation ? '等待运行' : '点击一个节点');
+    detail.textContent = frame.detail || item?.detail || (simulation
+      ? '点击运行或单步，观察白色执行线和绿色输入值。'
+      : '点击节点查看职责。白线表示执行，绿线传递数据，灰线说明关系或结果。');
+    if (output && frame.output !== undefined) output.textContent = frame.output;
+    if (focusCanvas) center(nodes[index]);
+  }
+  function reset() {
+    clearTimer();
+    cursor = -1;
+    if (output) output.textContent = '—';
+    select(-1, {}, false);
+    scroll.scrollTo({left:0, behavior:'instant'});
+  }
+  function advance() {
+    if (!simulation) {
+      select((selected + 1) % nodes.length);
+      return;
+    }
+    if (cursor >= frames.length - 1) reset();
+    const frame = frames[++cursor];
+    select(model.nodes.findIndex(item => item.id === frame.node), frame);
+  }
+  function tick() {
+    if (!playing) return;
+    advance();
+    if (simulation ? cursor === frames.length - 1 : selected === nodes.length - 1) { clearTimer(); return; }
+    timer = setTimeout(tick, reducedMotion.matches ? 380 : 980);
+  }
+  listen(play, 'click', () => {
+    if (playing) { clearTimer(); return; }
+    if (simulation ? cursor >= frames.length - 1 : selected >= nodes.length - 1) reset();
+    playing = true;
+    play.textContent = '暂停';
+    play.setAttribute('aria-pressed', 'true');
+    tick();
+  });
+  listen(root.querySelector('[data-graph-next]'), 'click', () => { clearTimer(); advance(); });
+  listen(root.querySelector('[data-graph-reset]'), 'click', reset);
+  nodes.forEach((button, i) => listen(button, 'click', () => { clearTimer(); select(i); }));
+  reset();
+  currentGraph = {
+    stop: clearTimer,
+    destroy() { clearTimer(); listeners.abort(); },
+    highlight(nodeId, message) {
+      const index = model.nodes.findIndex(item => item.id === nodeId);
+      if (index < 0) return;
+      clearTimer();
+      select(index, message ? {detail: message} : {});
+    },
+  };
+}
+if (document.body.dataset.page === 'home') {
+  const select = document.querySelector('#preview-course');
+  select.innerHTML = '<option value="' + STARTER_ID + '">首屏实验 · 打印角色名称</option>' +
+    window.BLUEPRINT_COURSES.map(course => '<option value="' + esc(course.id) + '">' + esc(course.title) + '</option>').join('');
+  const open = () => mountGraph(document.querySelector('#home-graph'), select.value);
+  select.addEventListener('change', open);
+  open();
 }
 if(window.BlueprintLesson){
 const {lesson,material,showStep}=window.BlueprintLesson;
 mountGraph(document.querySelector('#lesson-graph'),lesson.id);
+const highlightLessonStep = index => currentGraph.highlight(lessonNodes[lesson.id]?.[index]);
+highlightLessonStep(window.BlueprintLesson.getStepIndex());
+window.addEventListener('blueprint:step', event => highlightLessonStep(event.detail.index));
 window.addEventListener('blueprint:lab',e=>currentGraph.highlight(e.detail.node,e.detail.message));
 const tabs=[...document.querySelectorAll('[data-tab]')];
 function activate(tab,focus=false){currentGraph.stop();tabs.forEach(b=>{const on=b===tab;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1;document.getElementById('panel-'+b.dataset.tab).hidden=!on});if(focus)tab.focus()}
