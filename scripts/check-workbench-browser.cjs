@@ -20,7 +20,7 @@ const server=http.createServer((req,res)=>{
   const page=await context.newPage();
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.goto(base);
-  assert.match(await page.locator('#learning-return h2').first().textContent(),/从一条执行线开始/);
+  assert.match(await page.locator('#learning-return h2').first().textContent(),/蓝图执行流、纯函数求值与流程控制/);
   const home=page.locator('#home-graph');
   const next=home.locator('[data-graph-next]');
   for(let i=0;i<3;i++)await next.click();
@@ -81,7 +81,7 @@ const server=http.createServer((req,res)=>{
   await imported.goto(base+'/lesson.html?id=door-interaction&step=5');
   await imported.click('[data-open-backup]');
   await imported.setInputFiles('#import-progress',{name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
-  await imported.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 10'));
+  await imported.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 14'));
   assert.match(await imported.locator('#lesson-completion-status').textContent(),/已完成/);
   assert.equal(await imported.isChecked('#active-step-complete'),false);
   await fresh.close();
@@ -107,7 +107,7 @@ const server=http.createServer((req,res)=>{
     const key='blueprintlab:v1:first-blueprint';
     if (localStorage.getItem(key)===null) localStorage.setItem(key,'[true,false,false,false]');
    });
-   await list.goto(base+'/courses.html');
+   await list.goto(base+'/courses.html?archive=1');
    const cards=list.locator('#course-results .course-card');
    assert.equal(await cards.count(),10);
    const layout=await list.evaluate(()=>{
@@ -135,7 +135,7 @@ const server=http.createServer((req,res)=>{
     await lastFilter.tap();
     assert.equal(await lastFilter.getAttribute('aria-pressed'),'true');
     assert.equal(await list.locator('#course-filters').evaluate(rail=>rail.scrollLeft),before);
-    await list.goto(base+'/courses.html');
+    await list.goto(base+'/courses.html?archive=1');
     const tag=cards.first().getByRole('link',{name:'Print String',exact:true});
     await tag.tap();
     assert.equal(await list.locator('#command-input').inputValue(),'Print String');
@@ -230,9 +230,78 @@ const server=http.createServer((req,res)=>{
   await page.locator('#lesson-quiz [data-answer="1"]').click();
   assert.match(await page.locator('#lesson-completion-status').textContent(),/已完成/);
   assert.equal(await page.isChecked('#active-step-complete'),false);
+  const roadmap = await browser.newContext({
+   viewport:{width:390,height:844},hasTouch:true,isMobile:true,acceptDownloads:true,
+  });
+  const routes = await roadmap.newPage();
+  routes.on('pageerror',error=>errors.push(error.message));
+  await routes.goto(base+'/courses.html');
+  assert.equal(await routes.locator('[data-roadmap-track]').count(),5);
+  assert.equal(await routes.locator('.roadmap-slot').count(),20);
+  assert.equal(await routes.locator('.roadmap-planned a').count(),0);
+  assert.equal(await routes.locator('.roadmap-planned').count(),16);
+  assert.match(await routes.locator('#course-count').textContent(),/显示 20 节课程 · 4 课可学习/);
+  assert.deepEqual(await routes.locator('#course-filters button').allTextContents(),[
+   '全部','通用基石','第三人称动作','第一人称射击','平台跳跃','俯视角与重构',
+  ]);
+  assert.ok(await routes.evaluate(()=>document.documentElement.scrollWidth===390));
+  const rail=routes.locator('#course-filters');
+  const topdown=rail.getByRole('button',{name:'俯视角与重构'});
+  await topdown.scrollIntoViewIfNeeded();
+  const offset=await rail.evaluate(element=>element.scrollLeft);
+  assert.ok(offset>0);
+  await topdown.tap();
+  assert.equal(await topdown.getAttribute('aria-pressed'),'true');
+  assert.equal(await rail.evaluate(element=>element.scrollLeft),offset);
+  assert.equal(await routes.locator('[data-roadmap-track]').count(),1);
+  assert.equal(await routes.locator('.roadmap-systems dt').count(),5);
+  assert.equal(await routes.locator('.roadmap-progress progress').getAttribute('value'),'0');
+  await routes.reload();
+  assert.equal(await routes.locator('[data-roadmap-track]').getAttribute('data-roadmap-track'),'top-down');
+  await routes.goto(base+'/courses.html?q=SaveGame');
+  assert.match(await routes.locator('[data-roadmap-track] .roadmap-slot').last().innerText(),/存档/);
+  await routes.goto(base+'/courses.html?track=foundations');
+  const foundation=routes.locator('[data-roadmap-track="foundations"]');
+  assert.equal(await foundation.locator('.course-card').count(),4);
+  const progress=foundation.locator('.roadmap-progress progress');
+  assert.deepEqual(await progress.evaluate(p=>[p.value,p.max]),[0,4]);
+  await routes.locator('[data-open-backup]').click();
+  const legacy={format:'blueprintlab-backup',version:1,lessons:[
+   {id:'first-blueprint',completed:[true,false,false,false],notes:'旧版笔记',view:1}
+  ]};
+  await routes.setInputFiles('#import-progress',{name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(legacy))});
+  await routes.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 1'));
+  await routes.locator('[data-close-backup]').click();
+  assert.equal(await progress.getAttribute('value'),'0');
+  await Promise.all([routes.waitForURL(/courses\.html\?archive=1$/),routes.locator('#catalogue-switch').tap()]);
+  await routes.waitForSelector('#course-results .course-card');
+  assert.equal(await routes.locator('#course-results .course-card').count(),10);
+  assert.match(await routes.locator('#catalogue-title').textContent(),/旧版课程/);
+  await routes.goto(base+'/lesson.html?id=first-blueprint');
+  assert.equal(await routes.inputValue('#lesson-notes'),'旧版笔记');
+  assert.equal(await routes.evaluate(()=>window.BlueprintLesson.getStepIndex()),1);
+  for(const id of ['flow','framework','input-communication','game-loop']){
+   await routes.goto(base+'/lesson.html?id=foundations-'+id+'&step=1');
+   assert.equal(await routes.locator('#lesson-sidebar .sidebar-link').count(),4);
+   assert.ok(await routes.locator('.official-references a').count()>=3);
+   assert.ok((await routes.locator('.official-references a').evaluateAll(links=>links.map(link=>link.hostname)))
+     .every(host=>host==='dev.epicgames.com'));
+   for(let index=0;index<4;index++){
+    assert.match(await routes.locator('#active-step-principle').textContent(),/原理/);
+    await routes.locator('#lesson-graph [data-graph-next]').tap();
+    assert.equal(await routes.locator('#lesson-graph .node-selected').count(),1);
+    if(index<3)await routes.click('#next-step');
+   }
+   assert.ok(await routes.locator('#lesson-quiz .quiz-option').count()>=2);
+  }
+  await routes.locator('#lesson-quiz [data-answer="2"]').tap();
+  assert.match(await routes.locator('#lesson-completion-status').textContent(),/已完成/);
+  await Promise.all([routes.waitForURL(/courses\.html\?track=foundations$/),routes.locator('#completion a').tap()]);
+  assert.deepEqual(await progress.evaluate(p=>[p.value,p.max]),[1,4]);
+  await roadmap.close();
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress, bridge navigation and all 46 detailed steps.');
+  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress, bridge navigation and 46 archive steps, five roadmap filters, 16 new steps, source links and compatible progress.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
 
