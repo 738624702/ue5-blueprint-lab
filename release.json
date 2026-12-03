@@ -1,0 +1,12 @@
+{
+  "site": "blueprint-lab",
+  "release": "3.1.1",
+  "source_repository": "https://github.com/738624702/ue5-blueprint-lab",
+  "default_branch": "main",
+  "backup_format": 1,
+  "fixes": [
+    "shared-lesson-step-index",
+    "preserve-unsupported-course-records"
+  ]
+}
+

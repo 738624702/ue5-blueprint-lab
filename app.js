@@ -8,6 +8,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function read(k,f){try{return JSON.parse(localStorage.getItem(k)??JSON.stringify(f))}catch{return f}}
 function write(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch{const el=$('#storage-feedback');el.hidden=false;el.textContent='浏览器无法保存记录，请及时导出备份。';return false}}
 const key=id=>'blueprintlab:v1:'+id;
+const deferredKey='blueprintlab:deferred-lessons:v1';
 function completed(c){const a=read(key(c.id),[]);return c.steps.map((_,i)=>Array.isArray(a)&&a[i]===true)}
 const count=c=>completed(c).filter(Boolean).length;
 const total=()=>courses.reduce((n,c)=>n+count(c),0);
@@ -43,20 +44,34 @@ function showStep(index,focus=false,persist=true){stepIndex=Math.max(0,Math.min(
 document.addEventListener('click',e=>{const b=e.target.closest('[data-step-nav]');if(b)showStep(Number(b.dataset.stepNav),true)});$('#previous-step').addEventListener('click',()=>showStep(stepIndex-1,true));$('#next-step').addEventListener('click',()=>showStep(stepIndex+1,true));$('#active-step-complete').addEventListener('change',e=>{const a=completed(lesson);a[stepIndex]=e.target.checked;write(key(lesson.id),a);redraw()});
 const notes=$('#lesson-notes');notes.value=read('blueprintlab:notes:v1:'+lesson.id,'');notes.addEventListener('input',()=>{$('#notes-status').textContent=write('blueprintlab:notes:v1:'+lesson.id,notes.value)?'已保存到当前浏览器':'未能保存，请导出备份'});
 const media=matchMedia('(min-width:961px)');$('.curriculum').open=media.matches;media.addEventListener('change',e=>{$('.curriculum').open=e.matches});showStep(stepIndex,false,false);
-window.BlueprintLesson={lesson,material,showStep};
+window.BlueprintLesson={lesson,material,showStep,getStepIndex:()=>stepIndex};
 }
 const dialog=$('#backup-dialog'),feedback=$('#backup-feedback');
 document.addEventListener('click',e=>{if(e.target.closest('[data-open-backup]')){feedback.textContent='';dialog.showModal()}if(e.target.closest('[data-close-backup]'))dialog.close()});
-$('#export-progress').addEventListener('click',()=>{const data={format:'blueprintlab-backup',version:1,exportedAt:new Date().toISOString(),lessons:courses.map(c=>({id:c.id,completed:completed(c),view:read('blueprintlab:view:v1:'+c.id,0),notes:read('blueprintlab:notes:v1:'+c.id,'')}))};const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='blueprint-lab-learning-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);feedback.textContent='备份已生成，请保存浏览器下载的 JSON 文件。'});
+const currentRecord=c=>({completed:completed(c),view:read('blueprintlab:view:v1:'+c.id,0),notes:read('blueprintlab:notes:v1:'+c.id,'')});
+$('#export-progress').addEventListener('click',()=>{
+ try{
+  const snapshot=window.BlueprintBackup.prepareExport(courses,currentRecord,read(deferredKey,[]));
+  const data={format:'blueprintlab-backup',version:1,exportedAt:new Date().toISOString(),...snapshot};
+  const json=JSON.stringify(data,null,2);
+  if(new Blob([json]).size>200000)throw Error('备份超过 200 KB，请先整理笔记后再导出。');
+  const url=URL.createObjectURL(new Blob([json],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='blueprint-lab-learning-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);feedback.textContent='备份已生成，包含暂不支持的课程记录，请保存下载的 JSON 文件。';
+ }catch(error){feedback.textContent=error.message||'备份未生成，请保留当前学习记录。'}
+});
 
 function restoreBackup(data){
- const updates=window.BlueprintBackup.prepareImport(data,courses,c=>({completed:completed(c),notes:read('blueprintlab:notes:v1:'+c.id,'')}));
+ const {updates,deferred}=window.BlueprintBackup.prepareImport(data,courses,currentRecord,read(deferredKey,[]));
  let saved=true;
  for(const row of updates){saved=write(key(row.course.id),row.completed)&&saved;saved=write('blueprintlab:notes:v1:'+row.course.id,row.notes)&&saved;saved=write('blueprintlab:view:v1:'+row.course.id,row.view)&&saved}
  if(!saved)throw Error('浏览器未能保存全部记录，请保留原备份。');
- feedback.textContent='已合并 '+updates.length+' 节课程的记录。';
+ if(!write(deferredKey,deferred))throw Error('暂不支持的课程记录未能保存，请保留原备份。');
+ feedback.textContent='已合并 '+updates.length+' 节课程的记录。'+(deferred.length?'另有 '+deferred.length+' 份课程记录已保留，当前版本暂不支持；导出备份时会一并带上。':'');
  if(page==='home')renderHome();
  if(lesson){$('#lesson-notes').value=read('blueprintlab:notes:v1:'+lesson.id,'');window.BlueprintLesson.showStep(read('blueprintlab:view:v1:'+lesson.id,stepIndex))}
+}
+if(read(deferredKey,[]).length){
+ try{restoreBackup({format:'blueprintlab-backup',version:1,lessons:[],deferredLessons:read(deferredKey,[])})}
+ catch(error){const notice=$('#storage-feedback');notice.hidden=false;notice.textContent='保留的课程记录尚未恢复：'+error.message}
 }
 $('#import-progress').addEventListener('change',async e=>{
  const file=e.target.files[0];if(!file)return;
@@ -70,3 +85,4 @@ $('#restore-pasted').addEventListener('click',()=>{
 });
 window.BlueprintUI={esc,read,write};
 })();
+
