@@ -1,9 +1,9 @@
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict'),{test}=require('node:test');
 const root=path.resolve(__dirname,'..');
-function api(){
+function api(includeBridge=false){
  const ctx=vm.createContext({window:{}});
- for(const name of ['data.js','season-data.js','backup.js'])vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),ctx,{filename:name});
+ for(const name of ['data.js','season-data.js',...(includeBridge?['bridge-data.js']:[]),'backup.js'])vm.runInContext(fs.readFileSync(path.join(root,name),'utf8'),ctx,{filename:name});
  return ctx.window;
 }
 const plain=x=>JSON.parse(JSON.stringify(x));
@@ -84,4 +84,22 @@ test('quiz completion is optional and survives a backward-compatible merge',()=>
  assert.throws(()=>w.BlueprintBackup.prepareImport(backup([{...row(c),quizPassed:'true'}]),cs,empty));
  assert.equal(w.BlueprintBackup.prepareExport(cs,target=>({...empty(target),quizPassed:target.id===c.id})).lessons[0].quizPassed,true);
  assert.ok(!('quizPassed' in w.BlueprintBackup.prepareExport(cs,empty).lessons[0]));
+});
+
+test('the bridge inserts four steps without changing the nine original courses or their backups',()=>{
+ const previous=api().BLUEPRINT_COURSES;
+ const current=api(true),courses=current.BLUEPRINT_COURSES;
+ const bridge=courses.find(course=>course.id==='blueprint-communication');
+ assert.deepEqual(plain(courses.filter(course=>course!==bridge)),plain(previous));
+ assert.deepEqual(plain(courses.slice(-3).map(course=>course.id)),['health-ui','blueprint-communication','season-challenge-ui']);
+ assert.equal(bridge.steps.length,4);
+ assert.equal(courses.reduce((sum,course)=>sum+course.steps.length,0),46);
+ const restored=current.BlueprintBackup.prepareImport(backup(previous.map(course=>row(course))),courses,empty);
+ assert.equal(restored.updates.length,9);
+ assert.equal(restored.deferred.length,0);
+ restored.updates.forEach(record=>{
+  assert.equal(record.view,record.course.steps.length-1);
+  assert.equal(record.completed.filter(Boolean).length,1);
+  assert.match(record.notes,/导入笔记/);
+ });
 });

@@ -28,15 +28,15 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>document.querySelector('#home-graph .graph-scroll').scrollLeft>90);
   await home.locator('[data-graph-play]').click();
   await page.waitForFunction(()=>document.querySelector('#home-graph output').value==='BP_ThirdPersonCharacter',{},{timeout:12000});
-  for(const [query,step] of [['LineTrace',4],['Cast To',3],['Timeline',5],['Branch',4]]){
+  for(const [query,id,step] of [['LineTrace','door-interaction',4],['Cast To','blueprint-communication',1],['Cast To Character','door-interaction',3],['Blueprint Interface','blueprint-communication',2],['Event Dispatcher','blueprint-communication',3],['Timeline','door-interaction',5],['Branch','door-interaction',4]]){
    await page.locator('.command-trigger').click();
    await page.fill('#command-input',query);
-   assert.match(await page.locator('#command-results a').first().getAttribute('href'),new RegExp('door-interaction&step='+step+'$'));
+   assert.ok((await page.locator('#command-results a').first().getAttribute('href')).endsWith(id+'&step='+step));
    await page.keyboard.press('Escape');
   }
   await page.keyboard.press('Control+k');
   assert.equal(await page.locator('#command-search').evaluate(d=>d.open),true);
-  await page.fill('#command-input','Event Dispatcher');
+  await page.fill('#command-input','GameInstance');
   assert.match(await page.locator('#command-results').textContent(),/专题规划中/);
   await page.fill('#command-input','LineTrace');
   await Promise.all([page.waitForURL(/door-interaction&step=4/),page.keyboard.press('Enter')]);
@@ -81,13 +81,13 @@ const server=http.createServer((req,res)=>{
   await imported.goto(base+'/lesson.html?id=door-interaction&step=5');
   await imported.click('[data-open-backup]');
   await imported.setInputFiles('#import-progress',{name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
-  await imported.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 9'));
+  await imported.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 10'));
   assert.match(await imported.locator('#lesson-completion-status').textContent(),/已完成/);
   assert.equal(await imported.isChecked('#active-step-complete'),false);
   await fresh.close();
   await page.goto(base+'/courses.html?stage=communication');
   assert.equal(await page.locator('#course-stage').inputValue(),'communication');
-  assert.equal(await page.locator('#course-results .course-card').count(),2);
+  assert.equal(await page.locator('#course-results .course-card').count(),3);
   assert.match(await page.locator('.course-stage-topics').textContent(),/GameInstance（规划中）/);
   await page.goto(base);
   assert.match(await page.locator('#learning-return a').first().getAttribute('href'),/door-interaction&step=5$/);
@@ -98,9 +98,83 @@ const server=http.createServer((req,res)=>{
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
    }
   }
+  for (const width of [320, 390, 767, 768, 1440]) {
+   const mobile = width < 768;
+   const catalog = await browser.newContext({viewport:{width,height:844},isMobile:mobile,hasTouch:mobile});
+   const list = await catalog.newPage();
+   list.on('pageerror',error=>errors.push(error.message));
+   await list.addInitScript(()=>{
+    const key='blueprintlab:v1:first-blueprint';
+    if (localStorage.getItem(key)===null) localStorage.setItem(key,'[true,false,false,false]');
+   });
+   await list.goto(base+'/courses.html');
+   const cards=list.locator('#course-results .course-card');
+   assert.equal(await cards.count(),10);
+   const layout=await list.evaluate(()=>{
+    const rail=document.querySelector('#course-filters');
+    return {
+     width:document.documentElement.clientWidth, scrollWidth:document.documentElement.scrollWidth,
+     scale:visualViewport.scale, cols:getComputedStyle(document.querySelector('#course-results')).gridTemplateColumns.split(' ').length,
+     font:getComputedStyle(document.querySelector('.course-card p')).fontSize, railOverflow:rail.scrollWidth>rail.clientWidth
+    };
+   });
+   assert.equal(layout.width,width);
+   assert.equal(layout.scale,1);
+   assert.equal(layout.scrollWidth,width);
+   assert.equal(layout.cols,mobile?1:2);
+   if (mobile) assert.ok(parseFloat(layout.font)>=16);
+   if (width<=390) assert.ok(layout.railOverflow);
+   assert.deepEqual(await cards.first().locator('progress').evaluate(p=>[p.value,p.max]),[1,4]);
+   assert.equal(await cards.nth(1).locator('progress').count(),0);
+   assert.ok((await cards.evaluateAll(items=>items.map(item=>item.querySelectorAll('[data-node-tag]').length))).every(count=>count>=2&&count<=3));
+   if (width===390) {
+    const lastFilter=list.locator('#course-filters button').last();
+    await lastFilter.scrollIntoViewIfNeeded();
+    const before=await list.locator('#course-filters').evaluate(rail=>rail.scrollLeft);
+    assert.ok(before>0);
+    await lastFilter.tap();
+    assert.equal(await lastFilter.getAttribute('aria-pressed'),'true');
+    assert.equal(await list.locator('#course-filters').evaluate(rail=>rail.scrollLeft),before);
+    await list.goto(base+'/courses.html');
+    const tag=cards.first().getByRole('link',{name:'Print String',exact:true});
+    await tag.tap();
+    assert.equal(await list.locator('#command-input').inputValue(),'Print String');
+    await list.keyboard.press('Escape');
+    assert.equal(await tag.evaluate(link=>link===document.activeElement),true);
+    for (const [word,id] of await cards.evaluateAll(items=>items.flatMap(item=>{
+     const id=new URL(item.querySelector('.course-card-link').href).searchParams.get('id');
+     return [...item.querySelectorAll('[data-node-tag]')].map(tag=>[tag.dataset.nodeTag,id]);
+    }))) {
+     assert.ok(await list.evaluate(([word,id])=>window.BlueprintCurriculum.search(word,window.BLUEPRINT_COURSES)
+      .some(result=>result.course?.id===id),[word,id]),word+' should find '+id);
+    }
+    await list.click('[data-open-backup]');
+    const oldBackup={format:'blueprintlab-backup',version:1,lessons:[
+     {id:'first-blueprint',completed:[false,true,false,false],notes:'旧版笔记',view:1}
+    ]};
+    await list.setInputFiles('#import-progress',{name:'legacy.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(oldBackup))});
+    await list.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 1'));
+    await list.click('[data-close-backup]');
+    assert.deepEqual(await cards.first().locator('progress').evaluate(p=>[p.value,p.max]),[2,4]);
+    await cards.first().locator('.course-card-link').tap();
+    assert.equal(await list.inputValue('#lesson-notes'),'旧版笔记');
+    assert.equal(await list.evaluate(()=>window.BlueprintLesson.getStepIndex()),1);
+    await list.goto(base+'/lesson.html?id=health-ui');
+    assert.match(await list.locator('#completion a').getAttribute('href'),/blueprint-communication$/);
+    await Promise.all([list.waitForURL(/id=blueprint-communication$/),list.locator('#completion a').tap()]);
+    await list.waitForSelector('[data-step-nav="3"]');
+    assert.equal(await list.locator('[data-step-nav]').count(),4);
+    assert.match(await list.locator('#lesson-graph').innerText(),/Interact \(Message\)/);
+    await list.locator('[data-step-nav="3"]').tap();
+    await list.locator('#lesson-quiz [data-answer="1"]').tap();
+    assert.match(await list.locator('#lesson-completion-status').textContent(),/已完成/);
+    assert.match(await list.locator('#completion a').getAttribute('href'),/season-challenge-ui$/);
+   }
+   await catalog.close();
+  }
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, four viewport widths.');
+  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress and bridge navigation.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
 

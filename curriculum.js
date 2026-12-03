@@ -5,27 +5,32 @@
   const stages = [
     {id:'execution', title:'基础执行流', courses:['first-blueprint','character-move','camera-follow','character-jump']},
     {id:'control', title:'变量与控制流', courses:['character-sprint','health-variables','health-ui']},
-    {id:'communication', title:'蓝图通信', courses:['door-interaction','season-challenge-ui'], topics:[
-      {title:'Cast To', aliases:'casting 类型转换', status:'extension', course:'door-interaction', step:3},
-      {title:'Blueprint Interface', aliases:'BPI 接口', status:'planned'},
-      {title:'Event Dispatcher', aliases:'事件分发器 dispatcher', status:'planned'},
+    {id:'communication', title:'蓝图通信', courses:['door-interaction','blueprint-communication','season-challenge-ui'], topics:[
+      {title:'Cast To', aliases:'casting 类型转换', status:'ready', course:'blueprint-communication', step:1},
+      {title:'Blueprint Interface', aliases:'BPI 接口', status:'ready', course:'blueprint-communication', step:2},
+      {title:'Event Dispatcher', aliases:'事件分发器 dispatcher', status:'ready', course:'blueprint-communication', step:3},
       {title:'GameInstance', aliases:'game instance 游戏实例', status:'planned'},
     ]},
   ];
 
   // Entries use human-facing, one-based step numbers.
   const nodeIndex = [
+    ['Cast To','Casting 类型转换','blueprint-communication',1],
+    ['Blueprint Interface','BPI_Interactable Interact Message 接口','blueprint-communication',2],
+    ['Event Dispatcher','Bind Event Call Unbind Event 事件分发器','blueprint-communication',3],
     ['Event BeginPlay','Begin Play 起始事件','first-blueprint',2],
     ['Print String','打印 字符串 调试','first-blueprint',3],
     ['Get Player Character','获取玩家角色','first-blueprint',3],
     ['Get Display Name','显示名','first-blueprint',3],
     ['IA_Move','Enhanced Input Axis2D 输入','character-move',2],
     ['Add Movement Input','Get Control Rotation Forward Vector Right Vector 移动','character-move',3],
+    ['Get Control Rotation','获取控制旋转','character-move',3],
     ['Spring Arm','CameraBoom FollowCamera 摄像机','camera-follow',1],
     ['Target Arm Length','镜头距离','camera-follow',2],
     ['Jump','IA_Jump Started 起跳','character-jump',2],
     ['Stop Jumping','Canceled Completed 停止跳跃','character-jump',3],
     ['Is Falling','落地 空中','character-jump',4],
+    ['IA_Sprint','冲刺输入 Enhanced Input','character-sprint',2],
     ['Set Max Walk Speed','IA_Sprint SprintSpeed WalkSpeed','character-sprint',4],
     ['Event AnyDamage','收到伤害','health-variables',2],
     ['Clamp (Float)','Clamp 限制范围 生命值','health-variables',3],
@@ -86,5 +91,19 @@
     return matches.sort((a,b) => a.rank - b.rank).slice(0,12);
   }
 
-  window.BlueprintCurriculum = {stages, search, extensions};
+
+  const cardTags = {
+    'first-blueprint':['Event BeginPlay','Print String','Get Player Character'],
+    'character-move':['Add Movement Input','IA_Move','Get Control Rotation'],
+    'camera-follow':['Spring Arm','Target Arm Length'],
+    'character-jump':['Jump','Stop Jumping','Is Falling'],
+    'character-sprint':['IA_Sprint','Set Max Walk Speed'],
+    'health-variables':['Clamp','Event AnyDamage','Apply Damage'],
+    'door-interaction':['Is Valid','Branch','Timeline'],
+    'health-ui':['Widget','Set Percent','UpdateHP'],
+    'season-challenge-ui':['CommitStage','ApplyStage','ListView'],
+  };
+  const tagsFor = course => course.tags || cardTags[course.id] || [];
+
+  window.BlueprintCurriculum = {stages, search, extensions, tagsFor};
 })();
