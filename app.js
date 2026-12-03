@@ -168,6 +168,9 @@ window.BlueprintLesson={lesson,material,showStep,getStepIndex:()=>stepIndex,
 };
 }
 const dialog=$('#backup-dialog'),feedback=$('#backup-feedback');
+const maxBackupBytes=2_000_000;
+const pastedBackup=$('#backup-json');
+pastedBackup.maxLength=maxBackupBytes;
 document.addEventListener('click',e=>{if(e.target.closest('[data-open-backup]')){feedback.textContent='';dialog.showModal()}if(e.target.closest('[data-close-backup]'))dialog.close()});
 const currentRecord=c=>({completed:completed(c),view:read('blueprintlab:view:v1:'+c.id,0),notes:read('blueprintlab:notes:v1:'+c.id,''),quizPassed:quizPassed(c)});
 $('#export-progress').addEventListener('click',()=>{
@@ -175,7 +178,7 @@ $('#export-progress').addEventListener('click',()=>{
   const snapshot=window.BlueprintBackup.prepareExport(courses,currentRecord,read(deferredKey,[]));
   const data={format:'blueprintlab-backup',version:1,exportedAt:new Date().toISOString(),...snapshot};
   const json=JSON.stringify(data,null,2);
-  if(new Blob([json]).size>200000)throw Error('备份超过 200 KB，请先整理笔记后再导出。');
+  if(new Blob([json]).size>maxBackupBytes)throw Error('备份超过 2 MB，请先整理笔记后再导出。');
   const url=URL.createObjectURL(new Blob([json],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='blueprint-lab-learning-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);feedback.textContent='备份已生成，包含暂不支持的课程记录，请保存下载的 JSON 文件。';
  }catch(error){feedback.textContent=error.message||'备份未生成，请保留当前学习记录。'}
 });
@@ -197,12 +200,16 @@ if(read(deferredKey,[]).length){
 }
 $('#import-progress').addEventListener('change',async e=>{
  const file=e.target.files[0];if(!file)return;
- try{if(file.size>200000)throw Error('文件超过 200 KB，请选择本站导出的备份。');restoreBackup(JSON.parse(await file.text()))}
+ try{if(file.size>maxBackupBytes)throw Error('文件超过 2 MB，请选择本站导出的备份。');restoreBackup(JSON.parse(await file.text()))}
  catch(error){feedback.textContent=error.message||'读取失败，请选择有效备份。'}
  e.target.value='';
 });
 $('#restore-pasted').addEventListener('click',()=>{
- try{restoreBackup(JSON.parse($('#backup-json').value))}
+ try{
+  const json=pastedBackup.value;
+  if(new Blob([json]).size>maxBackupBytes)throw Error('备份超过 2 MB，请检查粘贴内容。');
+  restoreBackup(JSON.parse(json));
+ }
  catch(error){feedback.textContent=error instanceof SyntaxError?'JSON 不完整或格式有误，请粘贴完整备份。':error.message}
 });
 window.BlueprintUI={esc,read,write};
