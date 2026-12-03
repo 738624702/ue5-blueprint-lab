@@ -1,6 +1,6 @@
 {
   "site": "blueprint-lab",
-  "release": "3.4.0",
+  "release": "4.0.0-alpha.1",
   "source_repository": "https://github.com/738624702/ue5-blueprint-lab",
   "default_branch": "main",
   "backup_format": 1,
@@ -14,6 +14,8 @@
     "course-node-tags-and-progress",
     "blueprint-communication-bridge",
     "detailed-lessons-01-05",
-    "detailed-lessons-06-10"
+    "detailed-lessons-06-10",
+    "five-game-roadmaps",
+    "official-foundations-part-one"
   ]
 }
