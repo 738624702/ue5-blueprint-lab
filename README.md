@@ -79,3 +79,7 @@
 - 课程旁可复制标准 UE 节点片段。首次尝试请在一个临时 Actor 蓝图中粘贴和编译。依赖项目资产的完整赛季示例从课程页下载工程。
 
 浏览器回归脚本为 `node scripts/check-workbench-browser.cjs`，使用 Playwright 与本机 Microsoft Edge。可用环境变量 `BLUEPRINT_PLAYWRIGHT` 指定已有 Playwright 包位置。
+
+## 课程目录 3.3.0
+
+目录在 768px 以下显示为单列，分类栏可横向滚动。课程卡片支持按节点标签打开速查，并显示已确认步骤的进度条。`bridge-data.js` 在 UI 系统和 UMG 实战之间加入四步蓝图通信跟做模板。当前共 10 课 / 46 步，原有课程 ID、步骤索引与 v1 备份格式继续适用。

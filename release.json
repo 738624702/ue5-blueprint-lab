@@ -1,6 +1,6 @@
 {
   "site": "blueprint-lab",
-  "release": "3.2.0",
+  "release": "3.3.0",
   "source_repository": "https://github.com/738624702/ue5-blueprint-lab",
   "default_branch": "main",
   "backup_format": 1,
@@ -9,6 +9,9 @@
     "preserve-unsupported-course-records",
     "interactive-home-trace",
     "pure-evaluation-and-debug",
-    "search-quiz-and-editor-snippets"
+    "search-quiz-and-editor-snippets",
+    "mobile-course-catalog",
+    "course-node-tags-and-progress",
+    "blueprint-communication-bridge"
   ]
 }

@@ -48,6 +48,7 @@ const lessonNodes = {
   'health-variables': ['set', 'event', 'clamp', 'set'],
   'door-interaction': ['overlap', 'overlap', 'reference', 'input', 'open'],
   'health-ui': ['create', 'create', 'ratio', 'update'],
+  'blueprint-communication': ['cast', 'interface', 'dispatch', 'hud'],
   'season-challenge-ui': ['request', 'request', 'reward', 'commit', 'conditions', 'leave', 'commit', 'conditions'],
 };
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');

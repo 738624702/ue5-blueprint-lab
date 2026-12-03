@@ -41,6 +41,7 @@ function renderHome(){
  const index = Number.isInteger(saved) ? Math.max(0, Math.min(c.steps.length - 1, saved)) : 0;
  const link = 'lesson.html?id=' + encodeURIComponent(c.id) + (returning ? '&step=' + (index + 1) : '');
  $('#home-courses').innerHTML = courses.map(card).join('');
+ $('#home-course-summary').textContent = courses.length + ' 节课程，' + totalSteps + ' 个步骤。记录保存在当前浏览器。';
  $('#learning-return').innerHTML =
    '<section class="focus-lesson ' + (returning ? '' : 'recommended-lesson') + '">' +
    '<div class="focus-context"><span>' + (returning ? '继续学习' : '推荐起点 · 第 1 课') +
@@ -113,6 +114,7 @@ if (page === 'courses') {
    if (button) { active = button.dataset.module; draw(); }
  });
  select.addEventListener('change', () => {stageId = select.value;draw();});
+ window.addEventListener('blueprint:backup-restored',draw);
  draw();
 }
 let lesson,stepIndex=0;

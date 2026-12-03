@@ -12,6 +12,11 @@
 'health-variables':['20 HP 受到 25 伤害，Clamp 后是多少？',['-5','25','0'],2,'Clamp(20−25,0,100)=0。'],
 'door-interaction':['调用 OpenDoor 前先判断什么？',['角色等级','Is Valid(NearbyDoor)','窗口分辨率'],1,'先验证目标引用，避免访问 None。'],
 'health-ui':['75/100 的 Progress Bar.Percent 应是多少？',['0.75','75','100'],0,'Progress Bar 使用 0～1 的比例。']};
+  bank['blueprint-communication'] = [
+    '角色需要让不同类型的门和开关响应同一个交互动作，应该怎样组织？',
+    ['给每种对象写一套 Cast To','让门和开关实现同一个 Blueprint Interface','让 HUD 每帧轮询所有对象'],
+    1, '角色向目标发送同一接口消息，各对象负责实现。状态刷新可通过事件分发器通知 HUD。',
+  ];
   bank['season-challenge-ui'] = [
     '奖励切到下一页，条件仍是上一页，先检查哪里？',
     ['为奖励和条件加两个独立索引','检查 CommitStage 是否统一刷新两者','每帧重建所有控件'],
