@@ -1,4 +1,4 @@
-/* Courses 9–12 · First Person · stylized training targets and a local wave loop. */
+/* First Person · training arena, wave loop, and roguelite upgrades. */
 (() => {
   'use strict';
   const {node:n,exec:e,data:d,relation:r,scenario:s,quiz,step} = window.BlueprintLessonDetails;
@@ -383,5 +383,141 @@
     ],
   };
 
-  register('first-person',[equip,trace,enemy,waves]);
+  const hex={
+    level:'进阶',minutes:80,badge:'第 21 课 · FPS 实战',
+    description:'在波次间发放三选一强化。用稀有度和流派标签决定抽卡权重，用独立组件实现疾风步和雷霆一击。',
+    outcome:'波次结束后暂停并发牌，玩家选择一张后叠加效果并恢复战斗。满层卡自动离池，衍生伤害不会重复触发海克斯。',
+    premise:'沿用第 9–12 课的单机 First Person 竞技场、伤害入口与波次状态。以下用 BP_FPSPlayer 指代你的玩家角色蓝图。先用 H 键调通发牌，再接入波次之间的一次性结算事件。',
+    concept:'PDA_HexData 配置卡牌，AC_HexManager 管理抽选、层数和流派，AC_HexEffectBase 子类处理效果，BP_FPSPlayer 发布战斗事件并重算角色属性。UMG 卡片只提交选择，管理器确认成功后才恢复战斗。',
+    flow:['建立海克斯数据和事件总线','按流派加权并无放回抽取','暂停选牌、挂载组件、恢复输入','实现数值叠加与战斗事件触发'],
+    tags:['Primary Data Asset','Gameplay Tag','Event Dispatcher','Add Component by Class','UMG'],
+    officialDocs:[
+      get('data-assets-in-unreal-engine','主数据资产（Primary Data Asset）','数据资产'),
+      get('blueprint-editor-defaults-tab','读取类默认值（Get Class Defaults）','蓝图','类默认值'),
+      get('using-gameplay-tags-in-unreal-engine','Gameplay Tags','Gameplay 框架','Gameplay Tags'),
+      get('event-dispatchers-in-unreal-engine','事件分发器（Event Dispatchers）','蓝图','事件分发器'),
+      get('creating-widgets-in-unreal-engine','创建控件与设置输入模式','UMG','创建控件'),
+      {title:'动态添加组件（AddComponentByClass）',path:['API 参考','AActor','AddComponentByClass'],url:'https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/Engine/AActor/AddComponentByClass?application_version=5.8',kind:'docs'},
+    ],
+    params:[
+      ['E_HexRarity','枚举 · Silver / Gold / Prismatic','白银 60、黄金 30、棱镜 10。按单张候选牌计算基础权重'],
+      ['S_HexDamageContext','蓝图结构体','BaseDamage（浮点）、HitLocation（向量）、HitActor（Actor 引用）、bIsHeadshot、bIsProcEffect（布尔）'],
+      ['PDA_HexData','PrimaryDataAsset 子类','名称、描述、图标、Rarity、SynergyTags、MaxStacks、BaseMagnitude、EffectComponentClass'],
+      ['AC_HexManager','ActorComponent','维护 AllHexPool、OwnedHexMap、OwnedSynergyTags。提供 RollHexChoices 和 SelectAndApplyHex'],
+      ['AC_HexEffectBase','ActorComponent','持有 OwnerCharacter、Magnitude，经 InitializeHex 触发 OnHexActivated'],
+      ['BP_FPSPlayer','角色蓝图','分发伤害、击杀、换弹事件。提供属性重算入口'],
+      ['WBP_HexCard','子控件蓝图','SetupCard 刷新卡面。OnCardClicked(ClickedData) 通知弹窗'],
+      ['WBP_HexSelection','弹窗控件蓝图','InitSelectionUI 绑定回调。HandleCardChosen 提交选牌并恢复战斗'],
+    ],
+    pitfalls:[
+      ['组件激活时读取到默认值','动态挂载可能先进入 BeginPlay。BeginPlay 可缓存角色，管理器在挂载返回后显式调用 InitializeHex，写好 OwnerCharacter 和 Magnitude 后再派发一次 OnHexActivated。'],
+      ['EffectComponentClass 接不上 Class 引脚','把它设为 AC_HexEffectBase 的紫色 Class Reference，并选择实际可创建的子类。组件实例通过 Add Component by Class 的返回值取得。'],
+      ['InitSelectionUI 里无法添加 Custom Event','先在 Event Graph 建立 HandleCardChosen(ClickedData)，再在函数内用 Create Event 选中同签名回调。'],
+      ['从白色执行线找不到 Get Player Controller','从图表空白处右键搜索 GameplayStatics 的纯节点，为 Create Widget 和输入设置提供同一个本地 PlayerController。控件里可用 Get Owning Player。'],
+      ['暂停后卡片点不到','确认弹窗已入视口、输入为 UI Only、显示鼠标，并检查卡片启用状态与 Hit Test。按钮点击由 UMG 处理，卡片本身无需依赖暂停时的 Tick。'],
+      ['落雷再次触发落雷','武器直接伤害写入 bIsProcEffect=false。落雷、导弹或溅射等衍生伤害统一写 true。事件触发型组件先用这一标记拦截，再处理触发条件。'],
+    ],
+    check:'在 PIE 中验证以下结果。三张候选各不相同。仅两张可选时只显示两张。卡池耗尽则继续战斗。双击只提交一层。选牌后恢复移动与瞄准。两层疾风步按基础值重算。雷霆一击只响应直接爆头。',
+    microChallenge:quiz('动态创建的海克斯组件怎样确保拿到正确的 Magnitude？',['直接在 BeginPlay 使用默认值','等待一帧后读取','挂载返回后显式初始化，再触发 OnHexActivated'],2,'动态组件的 BeginPlay 可能已经执行。显式初始化确定属性写入和效果启动的先后顺序。'),
+    steps:[
+      step('定义数据资产、层数与战斗事件',
+        '创建 E_HexRarity 和 S_HexDamageContext，再从 PrimaryDataAsset 创建 PDA_HexData。纯蓝图做法是为每张牌建数据型子蓝图（Data Only Blueprint），在 Class Defaults 填字段。从效果基类拖出 Class Reference 作为 EffectComponentClass，MaxStacks 至少填 1。把 AC_HexManager 挂到 BP_FPSPlayer，AllHexPool 使用 PDA_HexData 的类引用数组，OwnedHexMap 用同一类引用作为键、整数作为值。流派字段和 OwnedSynergyTags 都用 Gameplay Tag Container。读取卡牌类时用 Get Class Defaults。图标可用软纹理引用。如果所用版本没有暴露图标引脚，就在卡片内按卡牌类引用查图标映射。角色声明 ED_OnDealDamage(Context)、ED_OnKill 和 ED_OnReload。伤害经唯一入口结算后，广播同一份上下文。',
+        '静态卡牌配置与每局状态分开存储。角色专注于战斗事件和属性入口，新海克斯通过增加数据和组件接入。',
+        '在 Gameplay Tags 管理器登记标签。给疾风步配置移动标签、BaseMagnitude=0.20、MaxStacks=2。给雷霆一击配置闪电标签、MaxStacks=1。再配两张独立卡牌作为三选一和满层测试数据。',
+        ['Primary Data Asset','Get Class Defaults','Gameplay Tag Container','Event Dispatcher'],
+        [event('start','开始本局','角色已持有 AC_HexManager。'),
+          pure('defaults','读取卡牌默认值（Get Class Defaults）','从数据型蓝图读取 MaxStacks、稀有度、标签和效果类。',0),
+          call('pool','准备运行时卡池','类引用用作层数 Map 的键。',1)],
+        [e('start','Then','pool'),d('defaults','MaxStacks','pool','上限')],
+        [s('有效的疾风步数据',{maxStacks:2}),s('未配置效果类',{maxStacks:1,hasEffect:false})],
+        ({show,enter,read},state)=>{
+          show('start','读取已配置的卡牌。');
+          const cap=read('pool','上限',()=>state.maxStacks);
+          enter('start','pool','检查数据和效果类。',state.hasEffect===false?'跳过无效卡':'候选有效 · 上限 '+cap+' 层');
+        }),
+      step('过滤满层卡并按流派无放回抽取',
+        '在 RollHexChoices 遍历 AllHexPool，跳过空类、无有效效果类、重复引用和已达 MaxStacks 的卡。遍历每张卡的 SynergyTags，对 OwnedSynergyTags 用 Has Tag（Exact Match=true）逐项统计交集。权重 = 稀有度基础权重 × (1 + 0.5 × 重合标签数)，例如黄金卡重合两项时权重为 60。创建 GetWeightedRandomIndex 函数。先求当前权重总和，抽取 0 到总和之间的随机浮点数，再从左到右返回累计权重首次大于随机值的索引。取到上界时回落至最后一个正权重索引，空池或总权重为零返回 -1。将抽中的牌加入 OutChoices，并从临时卡池和权重数组 Remove Index 同一索引。重复至多 3 次，池空立即停止。将 OutChoices 保存为本次 PendingChoices，供管理器核验提交。',
+        '这里的 60/30/10 是每张卡的相对权重，实际稀有度概率还取决于各稀有度的候选数量。抽走一张后使用剩余权重重新计算。',
+        '不要删除 AllHexPool 原始数据。展示候选卡不写层数，也不提前合并标签。0 张直接跳过，1–2 张仍开放选择。',
+        ['Map Find','Has Tag','Random Float in Range','Remove Index','RollHexChoices','GetWeightedRandomIndex'],
+        [event('roll','发牌请求（RollHexChoices）','测试从 H 进入，正式从波次结算进入。'),
+          call('filter','过滤满层并计算权重','白银 / 黄金 / 棱镜的基础值分别为 60 / 30 / 10。',1),
+          call('draw','累计权重抽取并移除索引','每次抽中后同步移除牌与权重。',2)],
+        [e('roll','Then','filter'),e('filter','有效候选','draw'),d('filter','候选权重','draw','Weights')],
+        [s('流派亲和度与三张去重',{rolls:[0.55,0.65,0.99]}),
+          s('两张已满层，只剩两张',{rolls:[0,0],maxed:['疾风步','雷霆一击']}),
+          s('全池已满层',{rolls:[],maxed:['疾风步','雷霆一击','护盾备份','能量回收']})],
+        ({show,enter,read},{rolls,maxed=[]})=>{
+          const pool=[
+            {name:'疾风步',base:60,matches:1},{name:'雷霆一击',base:30,matches:2},
+            {name:'护盾备份',base:30,matches:0},{name:'能量回收',base:10,matches:0},
+          ].filter(card=>!maxed.includes(card.name));
+          show('roll','收到一次发牌请求。');
+          enter('roll','filter','移除满层卡。');
+          if(!pool.length){show('filter','无牌可选，跳过弹窗。','0 张候选');return;}
+          const weights=read('draw','Weights',()=>pool.map(card=>card.base*(1+0.5*card.matches)));
+          const choices=[];
+          for(const roll of rolls.slice(0,3)){
+            if(!pool.length)break;
+            const target=roll*weights.reduce((total,weight)=>total+weight,0);
+            let cumulative=0;
+            const found=weights.findIndex(weight=>(cumulative+=weight)>target);
+            const index=found<0?weights.length-1:found;
+            choices.push(pool.splice(index,1)[0].name);
+            weights.splice(index,1);
+          }
+          enter('filter','draw','每张牌抽中后立即移除。',choices.length+' 张：'+choices.join('、'));
+        }),
+      step('接管输入、提交选牌并动态挂载组件',
+        '在 BP_FPSPlayer 把测试 H（Pressed）和波次结算连到同一个发牌入口。已有弹窗时跳过。RollHexChoices 返回有牌时，Create Widget（Owning Player 接本地控制器）→ InitSelectionUI → Add to Viewport → Set Game Paused(true) → Set Input Mode UI Only → Set Show Mouse Cursor(true)。InitSelectionUI 保存 HexManagerRef，遍历 Card_0、Card_1、Card_2，仅为有效索引调用 SetupCard 填名称、描述与图标。隐藏其余卡片。每张卡通过 Bind Event to OnCardClicked + Create Event 绑定 Event Graph 的 HandleCardChosen(ClickedData)。Btn_Select.OnClicked 调用 OnCardClicked(CardHexData)，由弹窗先禁用按钮、锁定本次提交，再调用 SelectAndApplyHex。管理器重查 PendingChoices 和层数，Add Component by Class 的 Target 接玩家、Class 接 EffectComponentClass。转换返回值为 AC_HexEffectBase 后调用 InitializeHex(OwnerCharacter, BaseMagnitude)，成功才更新层数、合并标签并清空 PendingChoices。成功返回后 Remove from Parent → Set Game Paused(false) → Set Input Mode Game Only → Set Show Mouse Cursor(false)，并清空弹窗引用。组件创建或初始化失败则丢弃未生效组件，维持弹窗，解除点击锁供重试。',
+        '先应用，再提交拥有状态。每个成功选择挂载一个效果实例，叠层按卡牌数据计数。UI 仅提交候选并响应成功或失败。',
+        '确保 Create Widget 和 Set Game Paused 成功才交接输入。打开失败时清理本次候选和弹窗。正式流程在波次之间调用，下一波由此次成功或空池跳过路径继续。防止重复结算重复发牌。',
+        ['Create Widget','Bind Event to OnCardClicked','Create Event','Set Game Paused','Set Input Mode UI Only','Add Component by Class','Set Input Mode Game Only'],
+        [event('open','波次结算 / H 键','RollHexChoices 至少返回一张候选。'),
+          call('widget','创建并显示选择弹窗','InitSelectionUI 后暂停，输入切换到 UI Only。',1),
+          event('chosen','选牌回调（HandleCardChosen）','点击先锁定本次提交。',1,1),
+          call('add','动态挂载组件（Add Component by Class）','先初始化，再写拥有层数与流派标签。',2,1),
+          call('resume','关闭弹窗并恢复战斗','解除暂停，切回 Game Only 并隐藏鼠标。',3,1)],
+        [e('open','Then','widget'),r('widget','OnCardClicked','chosen','委托回调'),e('chosen','有效提交','add'),e('add','成功','resume')],
+        [s('选牌成功',{valid:true,created:true}),s('双击同一卡片',{valid:true,created:true,repeat:true}),
+          s('组件挂载失败',{valid:true,created:false}),s('点击过期卡片',{valid:false})],
+        ({show,enter},{valid,created,repeat})=>{
+          show('open','进入波次间奖励。');
+          enter('open','widget','建立本轮候选和 UI 输入。','暂停 · UI Only');
+          enter('widget','chosen','校验本轮提交。');
+          if(!valid){show('chosen','候选无效，拒绝提交。','仍在选牌');return;}
+          enter('chosen','add','尝试创建并初始化效果。');
+          if(!created){show('add','恢复可点击状态，层数未变。','仍在选牌');return;}
+          enter('add','resume',repeat?'首次点击已关闭弹窗，第二次提交被拦截。':'写入一层后恢复输入。','新增 1 层 · Game Only');
+        }),
+      step('实现疾风步、雷霆一击与防递归',
+        '在 AC_HexEffectBase 的 BeginPlay 通过 Get Owner 验证 BP_FPSPlayer，激活留给显式初始化函数。InitializeHex 写入 OwnerCharacter、Magnitude 并用 bInitialized 保护单次启动，然后调用可在子类覆写的 OnHexActivated。疾风步在激活时把 Magnitude 加进 WalkSpeed_PercentBonus。RecalculateMoveSpeed 汇总固定值和百分比数组，将 (BaseWalkSpeed + Sum(Flat)) × (1 + Sum(Percent)) 写入 Character Movement 的 Max Walk Speed。雷霆一击在激活时绑定 ED_OnDealDamage，Break S_HexDamageContext 后只让 bIsHeadshot=true 且 bIsProcEffect=false 通过。以 HitLocation 在游戏内播放落雷效果，找附近符合条件的虚构敌人，每个目标只结算一次。为每个衍生目标构造自己的 S_HexDamageContext，先写 bIsProcEffect=true、bIsHeadshot=false，再走同一个伤害入口。组件退出时解除自己的事件绑定。若项目支持移除增益，按组件实例记录并移除对应加成后重算。',
+        '疾风步保存各层贡献并从基础速度重算。雷霆一击检查伤害来源，额外伤害仍能统一广播，但不会再次触发落雷。',
+        '用基础移速 600 验证，第一层 +20% 得 720，两层得 840。直接爆头触发一次，普通命中以及明确带有衍生标记的爆头都应被拦截。',
+        ['BeginPlay','RecalculateMoveSpeed','Set Max Walk Speed','Bind Event to ED_OnDealDamage','Break S_HexDamageContext','Branch'],
+        [event('activated','效果已激活（OnHexActivated）','初始化完成后，该实例只进入一次。'),
+          call('speed','重算移速（RecalculateMoveSpeed）','以基础值与所有生效加成为输入。',1),
+          event('hit','伤害广播（ED_OnDealDamage）','广播本次伤害及来源。',0,1),
+          pure('context','拆分伤害上下文（Break S_HexDamageContext）','读取爆头与衍生标记。',1,1),
+          gate(2,1),call('proc','生成落雷并提交衍生伤害','提交前设置 bIsProcEffect=true。',3,1)],
+        [e('activated','数值型','speed'),e('hit','Then','gate'),d('context','直接爆头','gate','Condition'),e('gate','True','proc')],
+        [s('两层疾风步',{bonuses:[0.2,0.2]}),s('武器直接爆头',{headshot:true,proc:false}),
+          s('普通命中',{headshot:false,proc:false}),s('衍生伤害带爆头标记',{headshot:true,proc:true})],
+        ({show,enter,read},{bonuses,headshot,proc})=>{
+          if(bonuses){
+            show('activated','应用百分比加成。');
+            const percent=bonuses.reduce((sum,bonus)=>sum+bonus,0);
+            enter('activated','speed','两层分别贡献 20%。',Math.round(600*(1+percent))+' cm/s');
+            return;
+          }
+          show('hit','读取本次伤害上下文。');
+          const allowed=read('gate','Condition',()=>headshot&&!proc);
+          enter('hit','gate','只接受直接爆头。');
+          if(allowed)enter('gate','proc','新上下文标记为衍生。','触发 1 次落雷');
+          else show('gate',proc?'已标记为衍生伤害。':'普通命中。','未触发落雷');
+        }),
+    ],
+  };
+
+  register('first-person',[equip,trace,enemy,waves,hex]);
 })();

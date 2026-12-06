@@ -12,12 +12,13 @@ const legacy=plain(window.BLUEPRINT_COURSES);
 runFiles(['roadmap-data.js','roadmap-foundations.js','roadmap-third-person.js','roadmap-first-person.js','roadmap-platformer.js','roadmap-top-down.js','lesson-step-runtime.js','backup.js','curriculum.js']);
 const {tracks,coursesFor}=window.BlueprintRoadmap;
 assert.equal(tracks.length,5);
-assert.deepEqual(plain(tracks.flatMap(track=>track.slots.map(slot=>slot.number))),Array.from({length:20},(_,i)=>i+1));
-assert.equal(new Set(tracks.flatMap(track=>track.slots.map(slot=>slot.id))).size,20);
-assert.ok(tracks.every(track=>track.systems.length===5 && track.slots.length===4));
-assert.deepEqual(plain(tracks.map(track=>coursesFor(track.id).length)),[4,4,4,4,4]);
+assert.deepEqual(plain(tracks.flatMap(track=>track.slots.map(slot=>slot.number)).sort((a,b)=>a-b)),Array.from({length:21},(_,i)=>i+1));
+assert.equal(new Set(tracks.flatMap(track=>track.slots.map(slot=>slot.id))).size,21);
+assert.ok(tracks.every(track=>track.systems.length===5));
+assert.deepEqual(plain(tracks.map(track=>coursesFor(track.id).length)),[4,4,5,4,4]);
+assert.equal(coursesFor('first-person').at(-1).id,'first-person-roguelite-hex');
 assert.deepEqual(plain(window.BLUEPRINT_COURSES.slice(0,10)),legacy);
-const opened=tracks.flatMap(track=>coursesFor(track.id));
+const opened=tracks.flatMap(track=>coursesFor(track.id)).sort((a,b)=>a.number-b.number);
 let scenarios=0;
 for(const course of opened){
  assert.equal(course.steps.length,4);
@@ -99,6 +100,16 @@ assert.equal(last(19,2,1),'示意：4 次更新');
 assert.equal(last(19,3,0),'阻塞：地图未打包');
 assert.ok(window.BlueprintCurriculum.search('Expose on Spawn',window.BLUEPRINT_COURSES)
   .some(result=>result.course?.id==='top-down-large-ui'));
+assert.equal(last(20,1,0),'3 张：雷霆一击、疾风步、能量回收');
+assert.equal(last(20,1,1),'2 张：护盾备份、能量回收');
+assert.equal(last(20,1,2),'0 张候选');
+assert.equal(last(20,2,1),'新增 1 层 · Game Only');
+assert.equal(last(20,2,2),'仍在选牌');
+assert.equal(last(20,3,0),'840 cm/s');
+assert.equal(last(20,3,1),'触发 1 次落雷');
+assert.equal(last(20,3,3),'未触发落雷');
+assert.ok(window.BlueprintCurriculum.search('GetWeightedRandomIndex',window.BLUEPRINT_COURSES)
+  .some(result=>result.course?.id==='first-person-roguelite-hex'));
 const previous={format:'blueprintlab-backup',version:1,lessons:legacy.map(course=>({
  id:course.id,completed:course.steps.map((_,i)=>i===0),notes:'保留旧版',view:0,
 }))};
@@ -108,5 +119,5 @@ const imported=window.BlueprintBackup.prepareImport(previous,window.BLUEPRINT_CO
 assert.equal(imported.updates.length,10);
 assert.equal(imported.deferred.length,0);
 assert.ok(imported.updates.every(record=>record.notes==='保留旧版'));
-assert.equal(opened.reduce((count,lesson)=>count+lesson.steps.length,0),80);
-console.log('PASS: five tracks, 20 slots, 20 complete lessons, 80 steps, '+scenarios+' executed scenarios, official references and archive compatibility.');
+assert.equal(opened.reduce((count,lesson)=>count+lesson.steps.length,0),84);
+console.log('PASS: five tracks, 21 slots, 21 complete lessons, 84 steps, '+scenarios+' executed scenarios, official references and archive compatibility.');

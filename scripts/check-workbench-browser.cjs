@@ -81,7 +81,7 @@ const server=http.createServer((req,res)=>{
   await imported.goto(base+'/lesson.html?id=door-interaction&step=5');
   await imported.click('[data-open-backup]');
   await imported.setInputFiles('#import-progress',{name:'backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
-  await imported.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 30'));
+  await imported.waitForFunction(()=>document.querySelector('#backup-feedback').textContent.includes('已合并 31'));
   assert.match(await imported.locator('#lesson-completion-status').textContent(),/已完成/);
   assert.equal(await imported.isChecked('#active-step-complete'),false);
   await fresh.close();
@@ -237,10 +237,10 @@ const server=http.createServer((req,res)=>{
   routes.on('pageerror',error=>errors.push(error.message));
   await routes.goto(base+'/courses.html');
   assert.equal(await routes.locator('[data-roadmap-track]').count(),5);
-  assert.equal(await routes.locator('.roadmap-slot').count(),20);
+  assert.equal(await routes.locator('.roadmap-slot').count(),21);
   assert.equal(await routes.locator('.roadmap-planned a').count(),0);
   assert.equal(await routes.locator('.roadmap-planned').count(),0);
-  assert.match(await routes.locator('#course-count').textContent(),/显示 20 节课程 · 20 课可学习/);
+  assert.match(await routes.locator('#course-count').textContent(),/显示 21 节课程 · 21 课可学习/);
   assert.deepEqual(await routes.locator('#course-filters button').allTextContents(),[
    '全部','通用基石','第三人称动作','第一人称射击','平台跳跃','俯视角与重构',
   ]);
@@ -261,6 +261,9 @@ const server=http.createServer((req,res)=>{
   await routes.goto(base+'/courses.html?q=SaveGame');
   assert.match(await routes.locator('[data-roadmap-track="foundations"] .roadmap-slot').last().innerText(),/存档/);
   assert.match(await routes.locator('[data-roadmap-track="first-person"] .roadmap-slot').last().innerText(),/Save Game to Slot/);
+  await routes.goto(base+'/courses.html?track=first-person&q=海克斯');
+  assert.equal(await routes.locator('.roadmap-slot').count(),1);
+  assert.match(await routes.locator('.roadmap-slot a[href*="first-person-roguelite-hex"]').first().innerText(),/海克斯/);
   await routes.goto(base+'/courses.html?track=foundations');
   const foundation=routes.locator('[data-roadmap-track="foundations"]');
   assert.equal(await foundation.locator('.course-card').count(),4);
@@ -301,18 +304,18 @@ const server=http.createServer((req,res)=>{
   assert.deepEqual(await progress.evaluate(p=>[p.value,p.max]),[1,4]);
   for(const [track, ids, answer] of [
    ['third-person',['movement','puzzles','combat','hud-results'],0],
-   ['first-person',['weapon','trace','ammo-ai','waves-hud'],1],
+   ['first-person',['weapon','trace','ammo-ai','waves-hud','roguelite-hex'],2],
    ['platformer',['jump-feel','hazards','checkpoint','time-trial'],0],
    ['top-down',['aim-skills','item-data','large-ui','package'],1],
   ]){
    await routes.goto(base+'/courses.html?track='+track);
-   assert.equal(await routes.locator('[data-roadmap-track] .course-card').count(),4);
+   assert.equal(await routes.locator('[data-roadmap-track] .course-card').count(),ids.length);
    const bar=routes.locator('.roadmap-progress progress');
-   assert.deepEqual(await bar.evaluate(p=>[p.value,p.max]),[0,4]);
+   assert.deepEqual(await bar.evaluate(p=>[p.value,p.max]),[0,ids.length]);
    for(const id of ids){
     await routes.goto(base+'/lesson.html?id='+track+'-'+id+'&step=1');
     const links=await routes.locator('#lesson-sidebar .sidebar-link').evaluateAll(a=>a.map(link=>link.href));
-    assert.equal(links.length,4);
+    assert.equal(links.length,ids.length);
     assert.ok(links.every(url=>url.includes('id='+track+'-')));
     assert.ok(await routes.locator('.official-references a').count()>=4);
     if(track==='first-person')assert.equal(await routes.locator('.official-references a[href*="lyra-sample-game"]').count(),1);
@@ -329,12 +332,12 @@ const server=http.createServer((req,res)=>{
    await routes.locator('#lesson-quiz [data-answer="'+answer+'"]').tap();
    assert.match(await routes.locator('#lesson-completion-status').textContent(),/已完成/);
    await Promise.all([routes.waitForURL('**/courses.html?track='+track),routes.locator('#completion a').tap()]);
-   assert.deepEqual(await bar.evaluate(p=>[p.value,p.max]),[1,4]);
+   assert.deepEqual(await bar.evaluate(p=>[p.value,p.max]),[1,ids.length]);
   }
   await roadmap.close();
   assert.deepEqual(errors,[]);
   await context.close();
-  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress, bridge navigation and 46 archive steps, five roadmap filters, 80 roadmap steps, source links and compatible progress.');
+  console.log('PASS: home run, demand animation and centering, node search, planned topics, quiz and portable completion, clipboard, three debug scenarios, catalogue breakpoint, touch filters, all node tags, legacy card progress, bridge navigation and 46 archive steps, five roadmap filters, 84 roadmap steps, source links and compatible progress.');
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve));}
 })().catch(e=>{console.error(e);server.close();process.exitCode=1;});
 
