@@ -1,6 +1,6 @@
 {
   "site": "blueprint-lab",
-  "release": "4.0.0",
+  "release": "4.1.0",
   "source_repository": "https://github.com/738624702/ue5-blueprint-lab",
   "default_branch": "main",
   "backup_format": 1,
@@ -19,6 +19,7 @@
     "official-foundations-part-one",
     "official-third-person-and-first-person-lessons",
     "official-platformer-and-top-down-lessons",
-    "full-curriculum-backup-capacity"
+    "full-curriculum-backup-capacity",
+    "first-person-roguelite-hex-course"
   ]
 }

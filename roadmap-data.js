@@ -1,4 +1,4 @@
-/* Routes, core systems and Epic source index for the twenty-course curriculum. */
+/* Routes, core systems and Epic source index for the curriculum. */
 (() => {
   'use strict';
 
@@ -26,7 +26,7 @@
   const systemLabels = ['核心操控','战斗与交互','AI 与关卡规则','用户界面（UMG）','存档与胜负结算'];
   const track = (id,label,title,goal,reference,start,lessons,outcomes,resources=[]) => ({
     id,label,title,goal,template:reference,resources,
-    slots:lessons.map(([slug,title],index)=>({id:id+'-'+slug,number:start+index,title})),
+    slots:lessons.map(([slug,title,number],index)=>({id:id+'-'+slug,number:number??start+index,title})),
     systems:outcomes.map((outcome,index)=>({label:systemLabels[index],outcome})),
   });
 
@@ -57,6 +57,7 @@
         ['trace','精准射线检测与受击反馈'],
         ['ammo-ai','弹匣换弹与敌人 AI 巡逻追击'],
         ['waves-hud','波次刷怪器与 FPS 战斗 HUD'],
+        ['roguelite-hex','UE5 蓝图实战：PVE FPS 肉鸽海克斯（三选一强化）系统核心闭环',21],
       ],['模板移动、装备切换与冷却状态','游戏内命中、受击与换弹状态','巡逻、追击、波次和竞技场边界','准星、弹药、波次与成绩','本地最高纪录、达标或失败后重试'],[lyra]),
     track('platformer','平台跳跃','平台跳跃闯关',
       '穿过机关、拾取金币、使用检查点，并刷新最快完成时间。',
